@@ -1,5 +1,4 @@
-````markdown name=README.md
-# Mining Cycle Time Analysis — Project Portfolio
+Mining Cycle Time Analysis — Project Portfolio
 
 Deskripsi singkat
 Analisis Produktivitas dan Cycle Time Dump Truck pada Operasional Tambang Nikel menggunakan data analytics (Python, CSV, visualisasi). Tujuan project: mengidentifikasi bottleneck cycle time, mengukur produktivitas (TPH), dan memberikan rekomendasi optimasi.
@@ -20,8 +19,9 @@ Cara menjalankan
    python analysis/cycle_time_analysis.py
 5. Lihat hasil di folder `analysis/` dan gunakan `report/insight_summary.md` untuk dokumentasi.
 
-Contoh deskripsi untuk CV
-> Mining Data Analyst Project — Conducted cycle time and productivity analysis on dump truck operations using Python and produced operational recommendations that could increase daily production by up to 8–12%.
+
+Mining Data Analyst Project — Conducted cycle time and productivity analysis on dump truck operations using Python and produced operational recommendations that could increase daily production by up to 8–12%.
 
 Kontak
 residen-nusantara-r-m — GitHub: https://github.com/residen-nusantara-r-m
+
