@@ -1,0 +1,70 @@
+<aside id="ews-sidebar" class="ews-sidebar" aria-label="Navigasi Peran EWS">
+  <div class="brand-box">
+    <div class="brand-emblem">IKT</div>
+    <div>
+      <div class="brand-title">EWS MealyBug</div>
+      <div class="brand-sub">PT GGP · PG 1 s.d. PG 4</div>
+    </div>
+  </div>
+
+  <div class="nav-section-label">Monitoring Utama</div>
+  <a href="{{ url_for('dashboard.index') }}" class="nav-link {% if request.endpoint == 'dashboard.index' %}active{% endif %}">
+    <span class="nav-left"><span>📊</span><span>Dashboard &amp; Live Maps</span></span>
+  </a>
+  <a href="{{ url_for('supervisor.trace') }}" class="nav-link {% if request.endpoint == 'supervisor.trace' %}active{% endif %}">
+    <span class="nav-left"><span>🧭</span><span>Trace Risiko Kedepan</span></span>
+  </a>
+
+  {% if current_user and current_user.role in ('pengamat', 'admin') %}
+  <div class="nav-section-label">Menu Pengamat (QC)</div>
+  <a href="{{ url_for('pengamat.input_data') }}" class="nav-link {% if request.endpoint == 'pengamat.input_data' %}active{% endif %}">
+    <span class="nav-left"><span>📝</span><span>Input Data Lapangan</span></span>
+  </a>
+  <a href="{{ url_for('pengamat.riwayat') }}" class="nav-link {% if request.endpoint == 'pengamat.riwayat' %}active{% endif %}">
+    <span class="nav-left"><span>📋</span><span>Riwayat &amp; Revisi QC</span></span>
+    {% if my_rejected is defined and my_rejected > 0 %}
+    <span class="nav-pill">{{ my_rejected }}</span>
+    {% endif %}
+  </a>
+  {% endif %}
+
+  {% if current_user and current_user.role in ('supervisor', 'admin') %}
+  <div class="nav-section-label">Menu Supervisor</div>
+  <a href="{{ url_for('supervisor.verifikasi') }}" class="nav-link {% if request.endpoint == 'supervisor.verifikasi' %}active{% endif %}">
+    <span class="nav-left"><span>✅</span><span>Verifikasi &amp; ACC Data</span></span>
+    {% if pending_count is defined and pending_count > 0 %}
+    <span class="nav-pill amber">{{ pending_count }}</span>
+    {% endif %}
+  </a>
+  {% endif %}
+
+  {% if current_user and current_user.role == 'admin' %}
+  <div class="nav-section-label">Administrasi &amp; Keamanan</div>
+  <a href="{{ url_for('admin.index') }}" class="nav-link {% if request.endpoint == 'admin.index' %}active{% endif %}">
+    <span class="nav-left"><span>⚙️</span><span>Panel Admin Sistem</span></span>
+  </a>
+  <a href="{{ url_for('admin.users') }}" class="nav-link {% if request.endpoint == 'admin.users' %}active{% endif %}">
+    <span class="nav-left"><span>👥</span><span>Manajemen Pengguna</span></span>
+  </a>
+  <a href="{{ url_for('admin.lokasi') }}" class="nav-link {% if request.endpoint == 'admin.lokasi' %}active{% endif %}">
+    <span class="nav-left"><span>📍</span><span>Koordinat GPS Blok</span></span>
+  </a>
+  <a href="{{ url_for('admin.security') }}" class="nav-link {% if request.endpoint == 'admin.security' %}active{% endif %}">
+    <span class="nav-left"><span>🛡️</span><span>Security &amp; Anti-Malware</span></span>
+  </a>
+  {% endif %}
+
+  <div class="sidebar-footer">
+    <div class="shield-chip">
+      <span>🛡️</span>
+      <div>
+        <div>Security Shield Aktif</div>
+        <div style="font-weight:500;font-size:0.68rem;color:#15803d;">Argon2id · CSRF · WAF · Audit</div>
+      </div>
+    </div>
+    <form method="POST" action="{{ url_for('auth.logout') }}">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="btn btn-soft" style="width:100%;">Keluar Sesi</button>
+    </form>
+  </div>
+</aside>

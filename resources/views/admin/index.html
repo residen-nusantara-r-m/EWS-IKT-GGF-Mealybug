@@ -1,0 +1,71 @@
+{% extends "layouts/app.html" %}
+{% block title %}Panel Admin — EWS MealyBug IKT{% endblock %}
+{% block page_title %}Panel Administrasi Sistem EWS{% endblock %}
+{% block page_subtitle %}Kelola pengguna, koordinat GPS blok PG 1–4, dan pusat keamanan Anti-Malware.{% endblock %}
+
+{% block content %}
+<section class="kpi-grid">
+  <article class="kpi-card kpi-emerald">
+    <div class="kpi-label"><span>Total Pengguna Aktif</span><span>👥</span></div>
+    <div class="kpi-value">{{ stats.users_total }}</div>
+    <div class="kpi-sub">Admin · Pengamat · Supervisor</div>
+  </article>
+  <article class="kpi-card kpi-amber">
+    <div class="kpi-label"><span>Total Pengamatan DB</span><span>🗄️</span></div>
+    <div class="kpi-value">{{ "{:,}".format(stats.obs_total).replace(",", ".") }}</div>
+    <div class="kpi-sub">{{ stats.pending_total }} menunggu verifikasi Supervisor</div>
+  </article>
+  <article class="kpi-card kpi-sky">
+    <div class="kpi-label"><span>Lokasi GIS Terpetakan</span><span>📍</span></div>
+    <div class="kpi-value">{{ stats.locations_total }}</div>
+    <div class="kpi-sub">{{ stats.gps_verified }} titik GPS resmi/lapangan</div>
+  </article>
+  <article class="kpi-card kpi-rose">
+    <div class="kpi-label"><span>Ancaman Diblokir WAF</span><span>🛡️</span></div>
+    <div class="kpi-value">{{ stats.security.blocked_total }}</div>
+    <div class="kpi-sub">{{ stats.security.active_sessions }} sesi aktif terautentikasi</div>
+  </article>
+</section>
+
+<div class="charts-grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Manajemen Akses &amp; Peran</h2>
+        <p>Buat akun baru untuk Pengamat QC, Supervisor, atau Admin, serta atur status aktif dan reset password.</p>
+      </div>
+    </div>
+    <a href="{{ url_for('admin.users') }}" class="btn btn-primary">👥 Buka Manajemen Pengguna</a>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Koordinat GPS Blok &amp; Live Maps</h2>
+        <p>Perbarui latitude/longitude presisi tiap blok kebun PG 1–4 agar akurat dengan Google Maps lapangan.</p>
+      </div>
+    </div>
+    <a href="{{ url_for('admin.lokasi') }}" class="btn btn-primary">📍 Kelola Koordinat GPS Blok</a>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Security &amp; Anti-Malware Shield</h2>
+        <p>Pantau log WAF/XSS/SQLi, audit aktivitas pengguna, serta impor CSV aman dengan pemindai malware.</p>
+      </div>
+    </div>
+    <a href="{{ url_for('admin.security') }}" class="btn btn-amber">🛡️ Buka Security Center</a>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Kembali ke Monitoring Utama</h2>
+        <p>Lihat grafik tren kenaikan/penurunan, trace risiko lokasi kedepan, dan peta satelit PG 1–4.</p>
+      </div>
+    </div>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-soft">📊 Buka Dashboard Monitoring</a>
+  </section>
+</div>
+{% endblock %}

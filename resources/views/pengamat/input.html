@@ -1,0 +1,164 @@
+{% extends "layouts/app.html" %}
+{% block title %}Input Data Lapangan — Pengamat QC{% endblock %}
+{% block page_title %}Input Pengamatan MealyBug Lapangan (QC){% endblock %}
+{% block page_subtitle %}Data yang dikirim akan masuk ke antrian verifikasi &amp; ACC Supervisor sebelum tampil di Dashboard Aktual.{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Formulir Pengamatan Lapangan</h2>
+      <p>Isi data pengamatan tandan &amp; mealybug sesuai blok. Anda juga dapat mengambil titik GPS perangkat secara langsung.</p>
+    </div>
+    <span id="preview-badge" class="badge badge-minor">0,00% · Minor</span>
+  </div>
+
+  <form method="POST" style="display:flex;flex-direction:column;gap:16px;">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+
+    <div class="filter-grid" style="grid-template-columns:repeat(4, minmax(0, 1fr));">
+      <div class="field-group">
+        <label>Plantation Group (PG)</label>
+        <select id="pg-select" name="pg" class="field-input" onchange="syncRegionOptions()" required>
+          <option value="PG 1">PG 1</option>
+          <option value="PG 2">PG 2</option>
+          <option value="PG 3">PG 3</option>
+          <option value="PG 4">PG 4</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>Wilayah</label>
+        <select id="region-select" name="region" class="field-input" required></select>
+      </div>
+      <div class="field-group">
+        <label>Kode Lokasi / Blok</label>
+        <input name="block" class="field-input" placeholder="cth: 413B2-A1" required>
+      </div>
+      <div class="field-group">
+        <label>Tanggal Pengamatan</label>
+        <input name="obs_date" type="date" value="{{ today }}" class="field-input" required>
+      </div>
+
+      <div class="field-group">
+        <label>Umur Buah</label>
+        <select name="age" class="field-input" required>
+          <option value="8 MG">8 Minggu (8 MG)</option>
+          <option value="9 MG">9 Minggu (9 MG)</option>
+          <option value="10 MG" selected>10 Minggu (10 MG)</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>Status Kebun</label>
+        <select name="field_status" class="field-input">
+          <option value="PSSC">PSSC</option>
+          <option value="PSFC">PSFC</option>
+          <option value="PSSR">PSSR</option>
+          <option value="PS3R">PS3R</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>Clone</label>
+        <input name="clone" value="CJ40" class="field-input" required>
+      </div>
+      <div class="field-group">
+        <label>Mandor Lokasi</label>
+        <input name="foreman" class="field-input" placeholder="Nama mandor blok">
+      </div>
+
+      <div class="field-group">
+        <label>Pengamat</label>
+        <input name="observer" value="{{ current_user.full_name }}" class="field-input" required>
+      </div>
+      <div class="field-group">
+        <label>Jumlah Sample (Tandan)</label>
+        <input id="in-samples" name="samples" type="number" min="1" max="5000" value="30" class="field-input" oninput="updateLiveCalc()" required>
+      </div>
+      <div class="field-group">
+        <label>Jumlah Hand</label>
+        <input id="in-hands" name="hands" type="number" min="0" max="50000" value="240" class="field-input" oninput="updateLiveCalc()">
+      </div>
+      <div class="field-group">
+        <label>MB (R) / Terinfestasi</label>
+        <input id="in-mb" name="mb" type="number" min="0" max="50000" value="0" class="field-input" oninput="updateLiveCalc()" required>
+      </div>
+      <div class="field-group">
+        <label>MB Total (Kolom Q)</label>
+        <input id="in-mbtotal" name="mb_total" type="number" min="0" max="50000" value="0" class="field-input">
+      </div>
+      <div class="field-group">
+        <label>Pembagi Rumus % MB</label>
+        <select id="in-denom" name="denom_mode" class="field-input" onchange="updateLiveCalc()">
+          <option value="samples">Sample Tandan (=R/O)</option>
+          <option value="hands">Jumlah Hand (=R/P)</option>
+        </select>
+      </div>
+      <div class="field-group">
+        <label>Latitude GPS (Opsional)</label>
+        <input id="in-lat" name="lat" class="field-input" placeholder="-4.825817">
+      </div>
+      <div class="field-group">
+        <label>Longitude GPS (Opsional)</label>
+        <input id="in-lng" name="lng" class="field-input" placeholder="105.232104">
+      </div>
+    </div>
+
+    <div class="field-group">
+      <label>Catatan Kondisi Lapangan</label>
+      <textarea name="field_notes" rows="2" class="field-input" placeholder="Misal: Spot koloni mealybug di tandan bawah dekat jalan kontrol..."></textarea>
+    </div>
+
+    <div id="anomaly-warn" class="alert alert-warn" style="display:none;"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+      <button type="button" class="btn btn-soft" onclick="captureGPS()">📡 Ambil GPS Perangkat Saat Ini</button>
+      <div style="display:flex;gap:10px;">
+        <a href="{{ url_for('pengamat.riwayat') }}" class="btn btn-soft">Lihat Riwayat Pengajuan</a>
+        <button type="submit" class="btn btn-primary">Kirim ke Supervisor untuk ACC →</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<script>
+  const PG_REGIONS = {{ pg_regions|tojson }};
+  function syncRegionOptions() {
+    const pg = document.getElementById('pg-select').value;
+    const sel = document.getElementById('region-select');
+    const list = PG_REGIONS[pg] || ['Wilayah 1'];
+    sel.innerHTML = list.map(r => `<option value="${r}">${r}</option>`).join('');
+  }
+  function updateLiveCalc() {
+    const samples = Number(document.getElementById('in-samples').value || 0);
+    const hands = Number(document.getElementById('in-hands').value || 0);
+    const mb = Number(document.getElementById('in-mb').value || 0);
+    document.getElementById('in-mbtotal').value = mb;
+    const mode = document.getElementById('in-denom').value;
+    const div = (mode === 'hands' && hands > 0) ? hands : Math.max(samples, 1);
+    const pct = Math.min(100, (mb / div) * 100);
+    const badge = document.getElementById('preview-badge');
+    const warn = document.getElementById('anomaly-warn');
+    let cls = 'badge-minor', st = 'Minor';
+    if (pct >= 5) { cls = 'badge-critical'; st = 'Critical'; }
+    else if (pct >= 2.5) { cls = 'badge-mayor'; st = 'Mayor'; }
+    badge.className = 'badge ' + cls;
+    badge.textContent = `${pct.toFixed(2)}% · ${st}`;
+    if (mb > div) {
+      warn.style.display = 'block';
+      warn.textContent = `Peringatan Anomali: Nilai MB (${mb}) melebihi pembagi (${div}). Supervisor akan memeriksa catatan ini.`;
+    } else {
+      warn.style.display = 'none';
+    }
+  }
+  function captureGPS() {
+    if (!navigator.geolocation) { alert('Browser tidak mendukung GPS.'); return; }
+    navigator.geolocation.getCurrentPosition(pos => {
+      document.getElementById('in-lat').value = pos.coords.latitude.toFixed(6);
+      document.getElementById('in-lng').value = pos.coords.longitude.toFixed(6);
+    }, () => alert('Izin lokasi ditolak atau GPS tidak tersedia.'));
+  }
+  document.addEventListener('DOMContentLoaded', () => { syncRegionOptions(); updateLiveCalc(); });
+</script>
+{% endblock %}

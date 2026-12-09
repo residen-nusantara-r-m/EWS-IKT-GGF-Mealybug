@@ -1,0 +1,374 @@
+{% extends "layouts/app.html" %}
+
+{% block title %}Dashboard &amp; Live Maps — EWS MealyBug IKT{% endblock %}
+{% block page_title %}Dashboard Monitoring &amp; Live Maps EWS MealyBug{% endblock %}
+{% block page_subtitle %}Data Aktual Terakhir: {{ last_sync }} · Sinkronisasi Real-Time Backend SQLite &amp; GIS PG 1–4{% endblock %}
+
+{% block content %}
+<!-- Alert Banner for Critical & Pending Queue -->
+<div id="urgent-alert-banner" class="alert alert-warn" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;">
+  <div>
+    <strong id="alert-title">Memuat status pengamatan...</strong>
+    <div id="alert-hotspots" style="font-size:0.82rem;margin-top:2px;"></div>
+  </div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    {% if current_user and current_user.role in ('supervisor', 'admin') and pending_count > 0 %}
+    <a href="{{ url_for('supervisor.verifikasi') }}" class="btn btn-amber btn-sm">✅ {{ pending_count }} Menunggu ACC Supervisor</a>
+    {% endif %}
+    {% if current_user and current_user.role in ('pengamat', 'admin') %}
+    <a href="{{ url_for('pengamat.input_data') }}" class="btn btn-primary btn-sm">+ Input Data Lapangan</a>
+    {% endif %}
+    <button type="button" class="btn btn-soft btn-sm" onclick="focusCriticalOnMap()">📍 Fokus Critical di Peta</button>
+  </div>
+</div>
+
+<!-- Filter Bar -->
+<section class="filter-panel" aria-label="Filter Monitoring EWS">
+  <div class="filter-grid">
+    <div class="field-group">
+      <label for="filter-pg">Plantation Group</label>
+      <select id="filter-pg" class="field-input" onchange="handlePGChange()">
+        <option value="ALL">Semua PG (1–4)</option>
+        <option value="PG 1">PG 1 (Terbanggi Tengah)</option>
+        <option value="PG 2">PG 2 (Terbanggi Utara)</option>
+        <option value="PG 3">PG 3 (Terbanggi Timur)</option>
+        <option value="PG 4">PG 4 (Way Kambas / NTF)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="filter-region">Wilayah</label>
+      <select id="filter-region" class="field-input" onchange="refreshDashboard()">
+        <option value="ALL">Semua Wilayah</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="filter-age">Umur Buah</label>
+      <select id="filter-age" class="field-input" onchange="refreshDashboard()">
+        <option value="ALL">Semua Umur</option>
+        <option value="8 MG">8 Minggu (8 MG)</option>
+        <option value="9 MG">9 Minggu (9 MG)</option>
+        <option value="10 MG" selected>10 Minggu (10 MG)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="filter-month">Bulan</label>
+      <select id="filter-month" class="field-input" onchange="refreshDashboard()">
+        <option value="ALL">Semua Bulan</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="filter-status">Status EWS</label>
+      <select id="filter-status" class="field-input" onchange="refreshDashboard()">
+        <option value="ALL">Semua Status</option>
+        <option value="Critical">Critical (≥ 5%)</option>
+        <option value="Mayor">Mayor (2,5%–&lt;5%)</option>
+        <option value="Minor">Minor (&lt; 2,5%)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="filter-observer">Pengamat</label>
+      <input id="filter-observer" type="search" list="observer-list" class="field-input" placeholder="Nama / tim / #N/A" oninput="debouncedRefresh()">
+      <datalist id="observer-list"></datalist>
+    </div>
+  </div>
+
+  <details style="margin-top:12px;">
+    <summary style="cursor:pointer;font-size:0.82rem;font-weight:700;color:var(--emerald-700);">Filter Lanjutan (Week, Tahun, Divisi, Lokasi, Clone, Mandor, Sumber Data)</summary>
+    <div class="filter-grid" style="margin-top:12px;">
+      <div class="field-group">
+        <label for="filter-week">Week Aktual</label>
+        <select id="filter-week" class="field-input" onchange="refreshDashboard()"><option value="ALL">Semua Week</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-year">Tahun</label>
+        <select id="filter-year" class="field-input" onchange="refreshDashboard()"><option value="ALL">Semua Tahun</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-division">Divisi</label>
+        <select id="filter-division" class="field-input" onchange="refreshDashboard()"><option value="ALL">Semua Divisi</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-block">Kode Lokasi / Blok</label>
+        <select id="filter-block" class="field-input" onchange="refreshDashboard()"><option value="ALL">Semua Lokasi</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-clone">Clone</label>
+        <select id="filter-clone" class="field-input" onchange="refreshDashboard()"><option value="ALL">Semua Clone</option></select>
+      </div>
+      <div class="field-group">
+        <label for="filter-source">Sumber Data</label>
+        <select id="filter-source" class="field-input" onchange="refreshDashboard()">
+          <option value="ALL">Semua Data Terverifikasi</option>
+          <option value="excel_aktual">Excel Aktual</option>
+          <option value="field_input">Input Lapangan (ACC)</option>
+          <option value="csv_import">Impor CSV Admin</option>
+        </select>
+      </div>
+    </div>
+  </details>
+
+  <div class="filter-actions">
+    <div style="display:flex;flex-wrap:wrap;gap:14px;font-size:0.78rem;font-weight:700;align-items:center;">
+      <span class="badge badge-minor">Minor &lt; 2,5%</span>
+      <span class="badge badge-mayor">Mayor 2,5% – &lt; 5%</span>
+      <span class="badge badge-critical">Critical ≥ 5%</span>
+      <span id="active-filter-summary" style="color:var(--ink-secondary);">Memuat...</span>
+    </div>
+    <button type="button" class="btn btn-soft btn-sm" onclick="resetFilters()">↺ Reset Filter</button>
+  </div>
+</section>
+
+<!-- 4 Spacious KPI Cards -->
+<section class="kpi-grid" aria-label="Ringkasan KPI Mealybug">
+  <article class="kpi-card kpi-emerald">
+    <div class="kpi-label"><span>Lokasi Terpantau</span><span>📍</span></div>
+    <div class="kpi-value" id="kpi-total-lokasi">—</div>
+    <div class="kpi-sub" id="kpi-total-tandan">—</div>
+  </article>
+  <article class="kpi-card kpi-amber">
+    <div class="kpi-label"><span>Rata-rata % MB</span><span>📈</span></div>
+    <div class="kpi-value" id="kpi-avg-rate">—</div>
+    <div class="kpi-sub" id="kpi-delta-trend">—</div>
+  </article>
+  <article class="kpi-card kpi-rose">
+    <div class="kpi-label"><span>Lokasi Critical (≥ 5%)</span><span>🚨</span></div>
+    <div class="kpi-value" id="kpi-critical-count">—</div>
+    <div class="kpi-sub" id="kpi-critical-obs">—</div>
+  </article>
+  <article class="kpi-card kpi-sky">
+    <div class="kpi-label"><span>Trace Eskalasi &amp; Pengamatan</span><span>🧭</span></div>
+    <div class="kpi-value" id="kpi-obs-count">—</div>
+    <div class="kpi-sub" id="kpi-escalating-count">—</div>
+  </article>
+</section>
+
+<!-- Workspace View Tabs -->
+<div class="tab-bar" role="tablist">
+  <button type="button" class="tab-btn active" id="btn-tab-overview" onclick="switchWorkspaceTab('tab-overview')">📊 Grafik &amp; Live Maps</button>
+  <button type="button" class="tab-btn" id="btn-tab-trace" onclick="switchWorkspaceTab('tab-trace')">🧭 Trace Kedepannya per Lokasi</button>
+  <button type="button" class="tab-btn" id="btn-tab-log" onclick="switchWorkspaceTab('tab-log')">📋 Log Pengamatan QC</button>
+</div>
+
+<!-- TAB 1: GRAPHS & LIVE MAPS -->
+<div id="tab-overview" class="tab-pane">
+  <!-- Row 1: Trend & Increase/Decrease Delta Charts -->
+  <div class="charts-grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Tren Rata-rata % MB per PG</h2>
+          <p>Menampilkan pergerakan rata-rata persentase mealybug tiap bulan sesuai filter aktif.</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chart-pg-trend"></canvas></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Grafik Kenaikan &amp; Penurunan % MB (Delta)</h2>
+          <p>Perubahan poin persentase (pp) dibanding bulan sebelumnya. Merah = naik, Hijau = turun.</p>
+        </div>
+        <span id="delta-pill" class="badge badge-flat">Stabil</span>
+      </div>
+      <div class="chart-box"><canvas id="chart-mb-delta"></canvas></div>
+    </section>
+  </div>
+
+  <!-- Row 2: Top 10 Hotspots & EWS Status Distribution + PG Summary -->
+  <div class="charts-grid-2">
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>10 Lokasi dengan % MB Tertinggi</h2>
+          <p>Garis putus-putus menunjukkan ambang Mayor (2,5%) dan Critical (5%).</p>
+        </div>
+      </div>
+      <div class="chart-box"><canvas id="chart-top10"></canvas></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div>
+          <h2>Distribusi Status &amp; Ringkasan per PG</h2>
+          <p>Proporsi lokasi Minor, Mayor, dan Critical beserta ringkasan per Plantation Group.</p>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:220px 1fr;gap:18px;align-items:center;">
+        <div style="height:240px;position:relative;"><canvas id="chart-status-donut"></canvas></div>
+        <div id="pg-summary-cards" style="display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Row 3: Live Maps GIS & Critical Monitor -->
+  <section class="card" id="live-map-section">
+    <div class="card-head">
+      <div>
+        <h2>Live Maps Pemantauan Lokasi PG 1 – PG 4</h2>
+        <p>Titik Hijau (Minor), Kuning (Mayor), dan Merah Berdenyut (Critical). Klik marker untuk lihat Trace &amp; buka langsung di Google Maps.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+        <select id="map-status-filter" class="field-input" style="width:auto;" onchange="renderMapMarkers()">
+          <option value="ALL">Semua Status di Peta</option>
+          <option value="CRITICAL_MAYOR">Hanya Critical &amp; Mayor</option>
+          <option value="Critical">Hanya Critical (≥ 5%)</option>
+        </select>
+        <button type="button" class="btn btn-soft btn-sm" onclick="zoomToAllPG()">🗺️ Lihat Semua PG</button>
+      </div>
+    </div>
+
+    <div class="pg-jump-bar">
+      <button type="button" class="btn btn-soft btn-sm" onclick="zoomToPG('PG 1')">📍 PG 1 (Terbanggi Tengah)</button>
+      <button type="button" class="btn btn-soft btn-sm" onclick="zoomToPG('PG 2')">📍 PG 2 (Terbanggi Utara)</button>
+      <button type="button" class="btn btn-soft btn-sm" onclick="zoomToPG('PG 3')">📍 PG 3 (Terbanggi Timur)</button>
+      <button type="button" class="btn btn-soft btn-sm" onclick="zoomToPG('PG 4')">📍 PG 4 (Way Kambas / NTF)</button>
+    </div>
+
+    <div class="map-layout">
+      <div>
+        <div id="ggp-live-map" role="region" aria-label="Peta Live Lokasi Mealybug PG 1 sampai PG 4"></div>
+        <div style="margin-top:10px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;font-size:0.78rem;color:var(--ink-muted);">
+          <span>ℹ️ Titik blok dipetakan berdasarkan klaster PG &amp; Wilayah (PG 1–3 Lampung Tengah, PG 4 Lampung Timur). Admin dapat memperbarui GPS presisi tiap blok.</span>
+          <a href="https://goo.gl/maps/jCmckHb72H48NRmq8" target="_blank" rel="noopener noreferrer" style="color:var(--emerald-700);font-weight:700;">Buka Google My Maps Induk ↗</a>
+        </div>
+      </div>
+
+      <div style="background:#faf7ee;border:1px solid var(--border-warm);border-radius:16px;padding:14px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <strong style="font-size:0.9rem;">🚨 Pantauan Hotspot Live</strong>
+          <span id="hotspot-list-count" class="badge badge-critical">0</span>
+        </div>
+        <div id="map-hotspot-list" class="hotspot-scroll"></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- TAB 2: FUTURE TRACE & RISK PROJECTION PER LOCATION -->
+<div id="tab-trace" class="tab-pane hidden">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Trace Kedepannya &amp; Proyeksi Risiko per Lokasi</h2>
+        <p>Analisis histori pengamatan (8–10 MG), arah tren (Naik / Turun), pengaruh blok tetangga, proyeksi +2 &amp; +4 minggu, serta rekomendasi tindakan IKT.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <input id="trace-search" type="search" class="field-input" style="width:220px;" placeholder="Cari blok / wilayah..." oninput="loadTracePage(0)">
+        <select id="trace-order" class="field-input" style="width:auto;" onchange="loadTracePage(0)">
+          <option value="risk">Urutkan: % MB Tertinggi</option>
+          <option value="escalation">Urutkan: Proyeksi 4 Minggu Tertinggi</option>
+          <option value="location">Urutkan: PG &amp; Kode Lokasi</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="trace-cards-grid" class="trace-grid"></div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding-top:14px;border-top:1px solid var(--border-warm);">
+      <span id="trace-page-info" style="font-size:0.84rem;font-weight:700;color:var(--ink-muted);">—</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="trace-prev" class="btn btn-soft btn-sm" onclick="changeTracePage(-1)">← Sebelumnya</button>
+        <button type="button" id="trace-next" class="btn btn-soft btn-sm" onclick="changeTracePage(1)">Berikutnya →</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- TAB 3: QC OBSERVATION LOG TABLE -->
+<div id="tab-log" class="tab-pane hidden">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Log Data Pengamatan MealyBug (Terverifikasi)</h2>
+        <p>Menampilkan seluruh data aktual Excel &amp; data lapangan yang sudah di-ACC Supervisor.</p>
+      </div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;">
+        <input id="log-search" type="search" class="field-input" style="width:230px;" placeholder="Cari lokasi, pengamat, mandor..." oninput="loadLogPage(0)">
+        <select id="log-order" class="field-input" style="width:auto;" onchange="loadLogPage(0)">
+          <option value="recent">Tanggal Terbaru</option>
+          <option value="risk">% MB Tertinggi</option>
+        </select>
+        <button type="button" class="btn btn-primary btn-sm" onclick="exportFilteredCSV()">⬇ Ekspor CSV Aman</button>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="ews-table">
+        <thead>
+          <tr>
+            <th>Tanggal</th>
+            <th>Umur</th>
+            <th>PG</th>
+            <th>Wilayah</th>
+            <th>Lokasi</th>
+            <th>Clone</th>
+            <th>Pengamat</th>
+            <th>Sample</th>
+            <th>MB (R)</th>
+            <th>% MB</th>
+            <th>Status EWS</th>
+            <th>Sumber</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="log-tbody"></tbody>
+      </table>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;">
+      <span id="log-page-info" style="font-size:0.84rem;font-weight:700;color:var(--ink-muted);">—</span>
+      <div style="display:flex;gap:8px;">
+        <button type="button" id="log-prev" class="btn btn-soft btn-sm" onclick="changeLogPage(-1)">← Sebelumnya</button>
+        <button type="button" id="log-next" class="btn btn-soft btn-sm" onclick="changeLogPage(1)">Berikutnya →</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Location Trace Detail Modal -->
+<dialog id="trace-modal" class="ews-dialog" aria-labelledby="tm-title">
+  <div style="padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px;">
+      <div>
+        <div id="tm-subtitle" style="font-size:0.8rem;font-weight:700;color:var(--ink-muted);"></div>
+        <h2 id="tm-title" style="margin:2px 0 0;font-size:1.35rem;font-weight:800;"></h2>
+      </div>
+      <form method="dialog"><button type="submit" class="btn btn-soft btn-sm">✕ Tutup</button></form>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px;">
+      <div style="padding:12px;border-radius:12px;background:#f8f5ec;border:1px solid var(--border-warm);">
+        <div style="font-size:0.74rem;font-weight:700;color:var(--ink-muted);">% MB Terakhir</div>
+        <div id="tm-latest" style="font-size:1.3rem;font-weight:800;"></div>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:#f8f5ec;border:1px solid var(--border-warm);">
+        <div style="font-size:0.74rem;font-weight:700;color:var(--ink-muted);">Proyeksi +2 Minggu</div>
+        <div id="tm-proj2" style="font-size:1.3rem;font-weight:800;"></div>
+      </div>
+      <div style="padding:12px;border-radius:12px;background:#f8f5ec;border:1px solid var(--border-warm);">
+        <div style="font-size:0.74rem;font-weight:700;color:var(--ink-muted);">Proyeksi +4 Minggu</div>
+        <div id="tm-proj4" style="font-size:1.3rem;font-weight:800;"></div>
+      </div>
+    </div>
+
+    <div style="height:240px;position:relative;margin-bottom:16px;">
+      <canvas id="chart-location-trace"></canvas>
+    </div>
+
+    <div id="tm-meta" style="font-size:0.84rem;display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px;"></div>
+    <div id="tm-rec" class="alert alert-warn" style="margin-bottom:14px;"></div>
+
+    <div style="display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;">
+      <a id="tm-gmaps" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">🗺️ Buka Lokasi di Google Maps ↗</a>
+      <button type="button" class="btn btn-primary btn-sm" onclick="jumpToLocationFromModal()">📍 Fokus di Live Map</button>
+    </div>
+  </div>
+</dialog>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/ews-charts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ews-map.js') }}"></script>
+<script src="{{ url_for('static', filename='js/ews-dashboard.js') }}"></script>
+{% endblock %}

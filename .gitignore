@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.py[cod]
+storage/.secret_key
+storage/ews_mealybug.db*
+storage/logs/*.log
+.venv/
+venv/

@@ -1,0 +1,74 @@
+{% extends "layouts/app.html" %}
+{% block title %}Koordinat GPS Blok — Admin EWS{% endblock %}
+{% block page_title %}Manajemen Koordinat GPS Blok PG 1–4{% endblock %}
+{% block page_subtitle %}Sesuaikan koordinat latitude &amp; longitude tiap blok dengan titik Google Maps resmi kebun.{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+<section class="card">
+  <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;">
+    <div class="field-group" style="min-width:180px;">
+      <label>Plantation Group</label>
+      <select name="pg" class="field-input">
+        <option value="ALL" {% if pg_filter == 'ALL' %}selected{% endif %}>Semua PG</option>
+        <option value="PG 1" {% if pg_filter == 'PG 1' %}selected{% endif %}>PG 1</option>
+        <option value="PG 2" {% if pg_filter == 'PG 2' %}selected{% endif %}>PG 2</option>
+        <option value="PG 3" {% if pg_filter == 'PG 3' %}selected{% endif %}>PG 3</option>
+        <option value="PG 4" {% if pg_filter == 'PG 4' %}selected{% endif %}>PG 4</option>
+      </select>
+    </div>
+    <div class="field-group" style="flex:1;min-width:220px;">
+      <label>Cari Kode Blok / Wilayah</label>
+      <input name="q" value="{{ search }}" class="field-input" placeholder="Contoh: 413B2-A1 atau Wil 12">
+    </div>
+    <button type="submit" class="btn btn-primary">Filter Lokasi</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Daftar Koordinat Blok ({{ locations|length }} ditampilkan)</h2>
+      <p>Koordinat yang disimpan akan langsung digunakan oleh Live Map dan tautan Google Maps.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="ews-table">
+      <thead>
+        <tr>
+          <th>PG</th>
+          <th>Wilayah</th>
+          <th>Blok</th>
+          <th>Sumber Koordinat</th>
+          <th>Latitude &amp; Longitude</th>
+          <th>Google Maps</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for loc in locations %}
+        <tr>
+          <td><strong>{{ loc.pg }}</strong></td>
+          <td>{{ loc.region or '—' }}</td>
+          <td><strong>{{ loc.block }}</strong></td>
+          <td><span class="badge {{ 'badge-minor' if 'GPS' in loc.coord_source else 'badge-flat' }}">{{ loc.coord_source }}</span></td>
+          <td>
+            <form method="POST" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="loc_id" value="{{ loc.id }}">
+              <input name="lat" value="{{ loc.lat }}" class="field-input" style="width:115px;padding:5px 8px;font-size:0.78rem;" required>
+              <input name="lng" value="{{ loc.lng }}" class="field-input" style="width:115px;padding:5px 8px;font-size:0.78rem;" required>
+              <button type="submit" class="btn btn-primary btn-sm">Simpan GPS</button>
+            </form>
+          </td>
+          <td>
+            <a href="https://www.google.com/maps/search/?api=1&query={{ loc.lat }},{{ loc.lng }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Buka ↗</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

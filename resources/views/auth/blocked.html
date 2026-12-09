@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Akses Diblokir — EWS Security Shield</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/ews-theme.css') }}">
+</head>
+<body style="display:flex;align-items:center;justify-content:center;min-height:100vh;padding:20px;">
+  <div class="card" style="max-width:520px;text-align:center;">
+    <div style="font-size:2.4rem;">🛡️</div>
+    <h1 style="margin:10px 0 6px;">Permintaan Diblokir ({{ status_code }})</h1>
+    <p style="color:var(--ink-secondary);">{{ message }}</p>
+    <p style="font-size:0.8rem;color:var(--ink-muted);">Insiden ini dicatat oleh EWS Anti-Malware &amp; WAF Shield.</p>
+    <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary" style="margin-top:14px;">Kembali ke Beranda</a>
+  </div>
+</body>
+</html>

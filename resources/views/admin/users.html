@@ -1,0 +1,132 @@
+{% extends "layouts/app.html" %}
+{% block title %}Manajemen Pengguna — Admin EWS{% endblock %}
+{% block page_title %}Manajemen Pengguna &amp; Role RBAC{% endblock %}
+{% block page_subtitle %}Kelola akun Admin, Pengamat Lapangan (QC), dan Supervisor.{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Tambah Pengguna Baru</h2>
+      <p>Password di-hash menggunakan Argon2id dan wajib minimal 8 karakter (kombinasi huruf + angka).</p>
+    </div>
+  </div>
+  <form method="POST" class="filter-grid" style="align-items:end;">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="action" value="create">
+    <div class="field-group">
+      <label>Username</label>
+      <input name="username" class="field-input" placeholder="contoh: qc_pg4" required>
+    </div>
+    <div class="field-group">
+      <label>Email</label>
+      <input name="email" type="email" class="field-input" placeholder="nama@ggp.co.id" required>
+    </div>
+    <div class="field-group">
+      <label>Nama Lengkap</label>
+      <input name="full_name" class="field-input" placeholder="Nama Pengamat / Supervisor" required>
+    </div>
+    <div class="field-group">
+      <label>Role</label>
+      <select name="role" class="field-input">
+        <option value="pengamat">Pengamat (QC)</option>
+        <option value="supervisor">Supervisor</option>
+        <option value="admin">Admin</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>Cakupan PG</label>
+      <select name="pg_scope" class="field-input">
+        <option value="ALL">Semua PG (1–4)</option>
+        <option value="PG 1">PG 1</option>
+        <option value="PG 2">PG 2</option>
+        <option value="PG 3">PG 3</option>
+        <option value="PG 4">PG 4</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label>Password Awal</label>
+      <input name="password" type="password" class="field-input" placeholder="Min 8 char + angka" required>
+    </div>
+    <div>
+      <button type="submit" class="btn btn-primary" style="width:100%;">+ Buat Akun</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Daftar Pengguna Terdaftar ({{ users|length }})</h2>
+      <p>Menonaktifkan pengguna akan langsung mencabut seluruh sesi login aktifnya.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="ews-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Nama Lengkap</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Cakupan PG</th>
+          <th>Status</th>
+          <th>Login Terakhir</th>
+          <th>Aksi Admin</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.full_name }}</td>
+          <td>{{ u.email }}</td>
+          <td><span class="role-tag role-{{ u.role }}">{{ u.role }}</span></td>
+          <td>{{ u.pg_scope }}</td>
+          <td>
+            {% if u.locked_until %}
+              <span class="badge badge-critical">Terkunci</span>
+            {% elif u.is_active %}
+              <span class="badge badge-minor">Aktif</span>
+            {% else %}
+              <span class="badge badge-flat">Nonaktif</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.78rem;">{{ u.last_login_at or 'Belum pernah' }}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              {% if u.id != current_user.id %}
+              <form method="POST" style="display:inline;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="toggle_active">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <button type="submit" class="btn btn-soft btn-sm">{{ 'Nonaktifkan' if u.is_active else 'Aktifkan' }}</button>
+              </form>
+              {% endif %}
+              {% if u.locked_until %}
+              <form method="POST" style="display:inline;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="unlock">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <button type="submit" class="btn btn-amber btn-sm">Buka Kunci</button>
+              </form>
+              {% endif %}
+              <form method="POST" style="display:inline-flex;gap:4px;">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="action" value="reset_password">
+                <input type="hidden" name="user_id" value="{{ u.id }}">
+                <input name="new_password" type="password" placeholder="Pass baru" class="field-input" style="width:115px;padding:5px 8px;font-size:0.76rem;" required>
+                <button type="submit" class="btn btn-soft btn-sm">Reset</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

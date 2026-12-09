@@ -1,0 +1,69 @@
+{% extends "layouts/app.html" %}
+{% block title %}Verifikasi &amp; ACC — Supervisor QC{% endblock %}
+{% block page_title %}Verifikasi &amp; Persetujuan Data Pengamat (ACC Supervisor){% endblock %}
+{% block page_subtitle %}Periksa kesesuaian input Pengamat QC sebelum disinkronkan ke Dashboard Aktual &amp; Live Maps.{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+<section class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+  <a href="{{ url_for('supervisor.verifikasi', tab='pending') }}" class="btn {{ 'btn-primary' if tab == 'pending' else 'btn-soft' }} btn-sm">⏳ Menunggu ACC ({{ counts.pending }})</a>
+  <a href="{{ url_for('supervisor.verifikasi', tab='approved') }}" class="btn {{ 'btn-primary' if tab == 'approved' else 'btn-soft' }} btn-sm">✅ Sudah ACC Lapangan ({{ counts.approved_field }})</a>
+  <a href="{{ url_for('supervisor.verifikasi', tab='rejected') }}" class="btn {{ 'btn-primary' if tab == 'rejected' else 'btn-soft' }} btn-sm">✕ Minta Revisi ({{ counts.rejected }})</a>
+  <a href="{{ url_for('supervisor.verifikasi', tab='anomaly') }}" class="btn {{ 'btn-primary' if tab == 'anomaly' else 'btn-soft' }} btn-sm">⚠️ Catatan Anomali ({{ counts.anomaly }})</a>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="ews-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tanggal</th>
+          <th>PG · Lokasi</th>
+          <th>Pengamat</th>
+          <th>Sample / Hand / MB</th>
+          <th>% MB &amp; Status</th>
+          <th>Anomali / Catatan</th>
+          <th>Keputusan Supervisor</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>#{{ r.id }}</td>
+          <td>{{ r.obs_date }}<br><span style="font-size:0.74rem;color:var(--ink-muted);">{{ r.age }}</span></td>
+          <td><strong>{{ r.pg }} · {{ r.block }}</strong><br><span style="font-size:0.75rem;color:var(--ink-muted);">{{ r.region }} · {{ r.clone }}</span></td>
+          <td>{{ r.observer }}<br><span style="font-size:0.74rem;color:var(--ink-muted);">{{ r.submitter_name or r.source_type }}</span></td>
+          <td>{{ r.samples }} / {{ r.hands }} / <strong>{{ r.mb }}</strong></td>
+          <td><strong>{{ "%.2f"|format(r.rate * 100) }}%</strong><br><span class="badge badge-{{ r.ews_status.lower() }}">{{ r.ews_status }}</span></td>
+          <td style="font-size:0.78rem;max-width:230px;">
+            {% if r.anomaly_flag %}<div class="badge badge-critical" style="margin-bottom:4px;">{{ r.anomaly_flag }}</div>{% endif %}
+            <div>{{ r.field_notes or r.review_note or '—' }}</div>
+          </td>
+          <td style="min-width:260px;">
+            {% if r.approval_status == 'pending' %}
+            <form method="POST" style="display:flex;flex-direction:column;gap:6px;">
+              <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="obs_id" value="{{ r.id }}">
+              <input name="review_note" class="field-input" style="padding:6px 9px;font-size:0.78rem;" placeholder="Catatan Supervisor (wajib jika tolak)">
+              <div style="display:flex;gap:6px;">
+                <button type="submit" name="decision" value="approved" class="btn btn-primary btn-sm" style="flex:1;">✓ ACC / Setujui</button>
+                <button type="submit" name="decision" value="rejected" class="btn btn-danger btn-sm" style="flex:1;">✕ Minta Revisi</button>
+              </div>
+            </form>
+            {% else %}
+              <span class="badge badge-{{ r.approval_status }}">{{ 'ACC (' + (r.reviewer_name or 'Supervisor') + ')' if r.approval_status == 'approved' else 'Ditolak / Revisi' }}</span>
+              {% if r.review_note %}<div style="font-size:0.75rem;margin-top:4px;">{{ r.review_note }}</div>{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;padding:24px;color:var(--ink-muted);">Tidak ada data pada tab ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

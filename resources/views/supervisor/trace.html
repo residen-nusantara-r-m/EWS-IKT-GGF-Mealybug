@@ -1,0 +1,76 @@
+{% extends "layouts/app.html" %}
+{% block title %}Trace Risiko Kedepan — EWS MealyBug IKT{% endblock %}
+{% block page_title %}Trace Kedepannya &amp; Proyeksi Eskalasi Lokasi{% endblock %}
+{% block page_subtitle %}Prediksi arah perkembangan mealybug (+2 &amp; +4 minggu) berdasarkan histori pengamatan dan kepadatan blok sekitar.{% endblock %}
+
+{% block content %}
+<section class="card">
+  <form method="GET" style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;">
+    <div class="field-group" style="min-width:170px;">
+      <label>Plantation Group</label>
+      <select name="pg" class="field-input">
+        <option value="ALL" {% if pg_filter == 'ALL' %}selected{% endif %}>Semua PG</option>
+        <option value="PG 1" {% if pg_filter == 'PG 1' %}selected{% endif %}>PG 1</option>
+        <option value="PG 2" {% if pg_filter == 'PG 2' %}selected{% endif %}>PG 2</option>
+        <option value="PG 3" {% if pg_filter == 'PG 3' %}selected{% endif %}>PG 3</option>
+        <option value="PG 4" {% if pg_filter == 'PG 4' %}selected{% endif %}>PG 4</option>
+      </select>
+    </div>
+    <div class="field-group" style="min-width:170px;">
+      <label>Umur Buah</label>
+      <select name="age" class="field-input">
+        <option value="ALL" {% if age_filter == 'ALL' %}selected{% endif %}>Semua Umur</option>
+        <option value="8 MG" {% if age_filter == '8 MG' %}selected{% endif %}>8 MG</option>
+        <option value="9 MG" {% if age_filter == '9 MG' %}selected{% endif %}>9 MG</option>
+        <option value="10 MG" {% if age_filter == '10 MG' %}selected{% endif %}>10 MG</option>
+      </select>
+    </div>
+    <div class="field-group" style="min-width:190px;">
+      <label>Arah Tren Lokasi</label>
+      <select name="direction" class="field-input">
+        <option value="ALL" {% if direction_filter == 'ALL' %}selected{% endif %}>Semua Arah</option>
+        <option value="up" {% if direction_filter == 'up' %}selected{% endif %}>Naik / Eskalasi</option>
+        <option value="down" {% if direction_filter == 'down' %}selected{% endif %}>Turun / Membaik</option>
+        <option value="flat" {% if direction_filter == 'flat' %}selected{% endif %}>Stabil</option>
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary">Terapkan Analisis</button>
+    <span style="font-size:0.82rem;color:var(--ink-muted);font-weight:700;">Menampilkan {{ items|length }} dari {{ total }} lokasi</span>
+  </form>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="ews-table">
+      <thead>
+        <tr>
+          <th>PG · Blok</th>
+          <th>Wilayah</th>
+          <th>Terakhir</th>
+          <th>Puncak</th>
+          <th>Arah Tren</th>
+          <th>Proyeksi +2 Mgg</th>
+          <th>Proyeksi +4 Mgg</th>
+          <th>Rekomendasi Tindakan IKT</th>
+          <th>Google Maps</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td><strong>{{ it.pg }} · {{ it.block }}</strong><br><span style="font-size:0.74rem;color:var(--ink-muted);">{{ it.count }}x pengamatan</span></td>
+          <td>{{ it.region }}</td>
+          <td><strong>{{ "%.2f"|format(it.latest_rate * 100) }}%</strong><br><span style="font-size:0.74rem;color:var(--ink-muted);">{{ it.latest_date }} ({{ it.latest_age }})</span></td>
+          <td><span class="badge badge-{{ it.peak_status.lower() }}">{{ "%.2f"|format(it.peak_rate * 100) }}%</span></td>
+          <td><span class="badge badge-{{ it.direction_code }}">{{ it.direction }}</span></td>
+          <td><strong>{{ "%.2f"|format(it.proj_2w_rate * 100) }}%</strong></td>
+          <td><span class="badge badge-{{ it.proj_4w_status.lower() }}">{{ "%.2f"|format(it.proj_4w_rate * 100) }}% ({{ it.proj_4w_status }})</span></td>
+          <td style="font-size:0.78rem;max-width:290px;">{{ it.recommendation }}</td>
+          <td><a href="{{ it.gmaps_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">Maps ↗</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

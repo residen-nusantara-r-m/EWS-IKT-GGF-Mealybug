@@ -1,0 +1,102 @@
+{% extends "layouts/app.html" %}
+{% block title %}Security &amp; Anti-Malware Shield — Admin EWS{% endblock %}
+{% block page_title %}Pusat Keamanan &amp; Anti-Malware Shield{% endblock %}
+{% block page_subtitle %}Monitoring WAF, proteksi XSS/SQLi/Path-Traversal, pemindai upload berbahaya, dan audit trail.{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+<section class="kpi-grid">
+  <article class="kpi-card kpi-emerald">
+    <div class="kpi-label"><span>Status Security Shield</span><span>🛡️</span></div>
+    <div class="kpi-value" style="font-size:1.5rem;color:#059669;">AKTIF &amp; TERKUNCI</div>
+    <div class="kpi-sub">Argon2id · CSRF · CSP · Parameterized SQL</div>
+  </article>
+  <article class="kpi-card kpi-rose">
+    <div class="kpi-label"><span>Total Payload Diblokir</span><span>🚫</span></div>
+    <div class="kpi-value">{{ summary.blocked_total }}</div>
+    <div class="kpi-sub">{{ summary.high_critical_total }} insiden tingkat tinggi/kritis</div>
+  </article>
+  <article class="kpi-card kpi-sky">
+    <div class="kpi-label"><span>Sesi Login Aktif</span><span>🔑</span></div>
+    <div class="kpi-value">{{ summary.active_sessions }}</div>
+    <div class="kpi-sub">Token sesi terikat database + idle timeout</div>
+  </article>
+  <article class="kpi-card kpi-amber">
+    <div class="kpi-label"><span>Akun Terkunci Brute-Force</span><span>🔒</span></div>
+    <div class="kpi-value">{{ summary.locked_users }}</div>
+    <div class="kpi-sub">Otomatis terkunci setelah 5x gagal login</div>
+  </article>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Impor CSV Aman (Dengan Pemindai Malware &amp; Magic-Byte)</h2>
+      <p>Menolak otomatis executable (MZ/ELF), ZIP/macro, PHP webshell, script polyglot, dan formula injection (=, +, -, @).</p>
+    </div>
+  </div>
+  <form method="POST" enctype="multipart/form-data" style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;">
+    <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+    <input type="file" name="csv_file" accept=".csv" class="field-input" style="max-width:340px;" required>
+    <button type="submit" class="btn btn-primary">🔍 Pindai &amp; Impor CSV</button>
+  </form>
+</section>
+
+<div class="charts-grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Log Insiden Keamanan &amp; WAF</h2>
+        <p>Semua percobaan XSS, SQLi, CSRF mismatch, upload malware, atau akses ilegal dicatat real-time.</p>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+      <table class="ews-table">
+        <thead>
+          <tr><th>Waktu</th><th>Level</th><th>Tipe</th><th>User / IP</th><th>Detail</th></tr>
+        </thead>
+        <tbody>
+          {% for ev in events %}
+          <tr>
+            <td style="font-size:0.74rem;white-space:nowrap;">{{ ev.created_at }}</td>
+            <td><span class="badge {{ 'badge-critical' if ev.severity in ('HIGH','CRITICAL') else 'badge-mayor' if ev.severity == 'WARN' else 'badge-minor' }}">{{ ev.severity }}</span></td>
+            <td style="font-size:0.78rem;font-weight:700;">{{ ev.event_type }}</td>
+            <td style="font-size:0.76rem;">{{ ev.username or '-' }}<br>{{ ev.ip_address }}</td>
+            <td style="font-size:0.76rem;">{{ ev.detail }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Audit Trail Aktivitas Pengguna</h2>
+        <p>Jejak login, pengajuan data QC, ACC/Penolakan Supervisor, dan perubahan konfigurasi Admin.</p>
+      </div>
+    </div>
+    <div class="table-wrap" style="max-height:380px;overflow-y:auto;">
+      <table class="ews-table">
+        <thead>
+          <tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Target</th><th>Keterangan</th></tr>
+        </thead>
+        <tbody>
+          {% for a in audits %}
+          <tr>
+            <td style="font-size:0.74rem;white-space:nowrap;">{{ a.created_at }}</td>
+            <td><strong>{{ a.username }}</strong> <span class="role-tag role-{{ a.role }}">{{ a.role }}</span></td>
+            <td style="font-size:0.78rem;font-weight:700;">{{ a.action }}</td>
+            <td style="font-size:0.76rem;">{{ a.target }}</td>
+            <td style="font-size:0.76rem;">{{ a.details }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% macro ews_badge(status) -%}
+  {% if status == 'Critical' %}
+    <span class="badge badge-critical">● Critical (≥ 5%)</span>
+  {% elif status == 'Mayor' %}
+    <span class="badge badge-mayor">● Mayor (2,5–5%)</span>
+  {% else %}
+    <span class="badge badge-minor">● Minor (&lt; 2,5%)</span>
+  {% endif %}
+{%- endmacro %}

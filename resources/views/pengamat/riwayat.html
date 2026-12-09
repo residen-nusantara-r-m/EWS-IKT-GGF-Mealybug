@@ -1,0 +1,115 @@
+{% extends "layouts/app.html" %}
+{% block title %}Riwayat &amp; Revisi — Pengamat QC{% endblock %}
+{% block page_title %}Riwayat Pengajuan Data Lapangan (QC){% endblock %}
+{% block page_subtitle %}Pantau status ACC Supervisor dan perbaiki data jika Supervisor meminta revisi.{% endblock %}
+
+{% block content %}
+{% if error %}<div class="alert alert-error">{{ error }}</div>{% endif %}
+{% if success %}<div class="alert alert-success">{{ success }}</div>{% endif %}
+
+<section class="card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
+  <div style="display:flex;gap:8px;flex-wrap:wrap;">
+    <a href="{{ url_for('pengamat.riwayat', status='ALL') }}" class="btn {{ 'btn-primary' if status_filter == 'ALL' else 'btn-soft' }} btn-sm">Semua</a>
+    <a href="{{ url_for('pengamat.riwayat', status='pending') }}" class="btn {{ 'btn-primary' if status_filter == 'pending' else 'btn-soft' }} btn-sm">Menunggu ACC</a>
+    <a href="{{ url_for('pengamat.riwayat', status='approved') }}" class="btn {{ 'btn-primary' if status_filter == 'approved' else 'btn-soft' }} btn-sm">Sudah ACC</a>
+    <a href="{{ url_for('pengamat.riwayat', status='rejected') }}" class="btn {{ 'btn-primary' if status_filter == 'rejected' else 'btn-soft' }} btn-sm">Perlu Revisi</a>
+  </div>
+  <a href="{{ url_for('pengamat.input_data') }}" class="btn btn-primary btn-sm">+ Input Pengamatan Baru</a>
+</section>
+
+<section class="card">
+  <div class="table-wrap">
+    <table class="ews-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Tanggal</th>
+          <th>PG · Wilayah · Blok</th>
+          <th>Umur</th>
+          <th>Sample / MB</th>
+          <th>% MB &amp; EWS</th>
+          <th>Status Approval</th>
+          <th>Catatan Supervisor</th>
+          <th>Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>#{{ r.id }}</td>
+          <td>{{ r.obs_date }}</td>
+          <td><strong>{{ r.pg }} · {{ r.block }}</strong><br><span style="font-size:0.75rem;color:var(--ink-muted);">{{ r.region }}</span></td>
+          <td>{{ r.age }}</td>
+          <td>{{ r.samples }} / {{ r.mb }}</td>
+          <td><strong>{{ "%.2f"|format(r.rate * 100) }}%</strong> <span class="badge badge-{{ r.ews_status.lower() }}">{{ r.ews_status }}</span></td>
+          <td>
+            {% if r.approval_status == 'approved' %}
+              <span class="badge badge-approved">✓ ACC ({{ r.reviewer_name or 'Supervisor' }})</span>
+            {% elif r.approval_status == 'rejected' %}
+              <span class="badge badge-rejected">✕ Minta Revisi</span>
+            {% else %}
+              <span class="badge badge-pending">⏳ Menunggu ACC</span>
+            {% endif %}
+          </td>
+          <td style="font-size:0.78rem;max-width:260px;">{{ r.review_note or r.field_notes or '—' }}</td>
+          <td>
+            {% if r.approval_status == 'rejected' %}
+              <button type="button" class="btn btn-amber btn-sm"
+                onclick="openRevise({{ r.id }}, '{{ r.pg }}', '{{ r.region }}', '{{ r.block }}', '{{ r.obs_date }}', '{{ r.age }}', {{ r.samples }}, {{ r.hands }}, {{ r.mb }}, '{{ r.field_notes|e }}')">
+                ✎ Revisi &amp; Kirim Ulang
+              </button>
+            {% else %}
+              <span style="font-size:0.76rem;color:var(--ink-muted);">Terkunci</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;padding:24px;color:var(--ink-muted);">Belum ada pengajuan data lapangan pada filter ini.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<dialog id="revise-dialog" class="ews-dialog">
+  <div style="padding:24px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h2 style="margin:0;font-size:1.2rem;">Revisi Pengamatan #<span id="rev-id-label"></span></h2>
+      <form method="dialog"><button type="submit" class="btn btn-soft btn-sm">✕ Tutup</button></form>
+    </div>
+    <form method="POST" style="display:flex;flex-direction:column;gap:12px;">
+      <input type="hidden" name="_csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" id="rev-obs-id" name="obs_id">
+      <div class="filter-grid" style="grid-template-columns:1fr 1fr;">
+        <div class="field-group"><label>PG</label><input id="rev-pg" name="pg" class="field-input" readonly></div>
+        <div class="field-group"><label>Wilayah</label><input id="rev-region" name="region" class="field-input" required></div>
+        <div class="field-group"><label>Lokasi / Blok</label><input id="rev-block" name="block" class="field-input" required></div>
+        <div class="field-group"><label>Tanggal</label><input id="rev-date" name="obs_date" type="date" class="field-input" required></div>
+        <div class="field-group"><label>Umur Buah</label><select id="rev-age" name="age" class="field-input"><option value="8 MG">8 MG</option><option value="9 MG">9 MG</option><option value="10 MG">10 MG</option></select></div>
+        <div class="field-group"><label>Sample</label><input id="rev-samples" name="samples" type="number" min="1" class="field-input" required></div>
+        <div class="field-group"><label>Jumlah Hand</label><input id="rev-hands" name="hands" type="number" min="0" class="field-input"></div>
+        <div class="field-group"><label>MB (R)</label><input id="rev-mb" name="mb" type="number" min="0" class="field-input" required></div>
+      </div>
+      <div class="field-group"><label>Catatan Perbaikan</label><textarea id="rev-notes" name="field_notes" rows="2" class="field-input"></textarea></div>
+      <button type="submit" class="btn btn-primary">Kirim Ulang untuk ACC Supervisor</button>
+    </form>
+  </div>
+</dialog>
+
+<script>
+  function openRevise(id, pg, reg, block, date, age, samples, hands, mb, notes) {
+    document.getElementById('rev-id-label').textContent = id;
+    document.getElementById('rev-obs-id').value = id;
+    document.getElementById('rev-pg').value = pg;
+    document.getElementById('rev-region').value = reg;
+    document.getElementById('rev-block').value = block;
+    document.getElementById('rev-date').value = date;
+    document.getElementById('rev-age').value = age;
+    document.getElementById('rev-samples').value = samples;
+    document.getElementById('rev-hands').value = hands;
+    document.getElementById('rev-mb').value = mb;
+    document.getElementById('rev-notes').value = notes;
+    document.getElementById('revise-dialog').showModal();
+  }
+</script>
+{% endblock %}
