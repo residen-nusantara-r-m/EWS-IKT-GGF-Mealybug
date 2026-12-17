@@ -6,3 +6,6 @@ storage/ews_mealybug.db*
 storage/logs/*.log
 .venv/
 venv/
+.next/
+.env.local
+node_modules/
