@@ -9,17 +9,41 @@ type Health = {
   };
 };
 
-const trendValues = [2.2, 2.7, 2.4, 3.1, 2.9, 3.6, 3.3, 4.1];
-const statusDistribution = [
-  { name: "Minor", value: 68, color: "#059669" },
-  { name: "Mayor", value: 22, color: "#d97706" },
-  { name: "Critical", value: 10, color: "#dc2626" },
-];
+type DashboardData = {
+  kpis: {
+    totalLocations: number;
+    avgRatePct: number;
+    criticalLocations: number;
+    totalObservations: number;
+    totalSamples: number;
+  };
+  statusCounts: { Minor: number; Mayor: number; Critical: number };
+  topLocations: Array<{ block: string; pg: string; region: string; rate: number; observations: number }>;
+  trend: Array<{ month: string; rate: number }>;
+  regions: string[];
+  months: string[];
+};
+
+const emptyDashboard: DashboardData = {
+  kpis: { totalLocations: 0, avgRatePct: 0, criticalLocations: 0, totalObservations: 0, totalSamples: 0 },
+  statusCounts: { Minor: 0, Mayor: 0, Critical: 0 },
+  topLocations: [],
+  trend: [],
+  regions: [],
+  months: [],
+};
 
 export default function Home() {
   const [health, setHealth] = useState<Health | null>(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [dashboard, setDashboard] = useState<DashboardData>(emptyDashboard);
+  const [pg, setPg] = useState("ALL");
+  const [region, setRegion] = useState("ALL");
+  const [age, setAge] = useState("10 MG");
+  const [month, setMonth] = useState("ALL");
+  const [status, setStatus] = useState("ALL");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     fetch("/api/health")
@@ -27,6 +51,14 @@ export default function Home() {
       .then(setHealth)
       .catch(() => undefined);
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams({ pg, region, age, month, status, search });
+    fetch(`/api/dashboard?${params}`)
+      .then((response) => response.json())
+      .then((data) => setDashboard(data))
+      .catch(() => setDashboard(emptyDashboard));
+  }, [pg, region, age, month, status, search]);
 
   const supabaseText = health
     ? health.supabase.connected
@@ -117,22 +149,22 @@ export default function Home() {
             <section className="filterPanel">
               <div className="filterGrid">
                 <label>Plantation Group
-                  <select defaultValue="ALL"><option value="ALL">Semua PG (1–4)</option><option>PG 1 (Terbanggi Tengah)</option><option>PG 2 (Terbanggi Utara)</option><option>PG 3 (Terbanggi Timur)</option><option>PG 4 (Way Kambas / NTF)</option></select>
+                  <select value={pg} onChange={(event) => setPg(event.target.value)}><option value="ALL">Semua PG (1–4)</option><option value="PG 1">PG 1 (Terbanggi Tengah)</option><option value="PG 2">PG 2 (Terbanggi Utara)</option><option value="PG 3">PG 3 (Terbanggi Timur)</option><option value="PG 4">PG 4 (Way Kambas / NTF)</option></select>
                 </label>
                 <label>Wilayah
-                  <select defaultValue="ALL"><option value="ALL">Semua Wilayah</option></select>
+                  <select value={region} onChange={(event) => setRegion(event.target.value)}><option value="ALL">Semua Wilayah</option>{dashboard.regions.map((item) => <option key={item}>{item}</option>)}</select>
                 </label>
                 <label>Umur Buah
-                  <select defaultValue="10 MG"><option value="ALL">Semua Umur</option><option>8 Minggu (8 MG)</option><option>9 Minggu (9 MG)</option><option>10 Minggu (10 MG)</option></select>
+                  <select value={age} onChange={(event) => setAge(event.target.value)}><option value="ALL">Semua Umur</option><option value="8 MG">8 Minggu (8 MG)</option><option value="9 MG">9 Minggu (9 MG)</option><option value="10 MG">10 Minggu (10 MG)</option></select>
                 </label>
                 <label>Bulan
-                  <select defaultValue="ALL"><option value="ALL">Semua Bulan</option></select>
+                  <select value={month} onChange={(event) => setMonth(event.target.value)}><option value="ALL">Semua Bulan</option>{dashboard.months.map((item) => <option key={item}>{item}</option>)}</select>
                 </label>
                 <label>Status EWS
-                  <select defaultValue="ALL"><option value="ALL">Semua Status</option><option>Critical (≥ 5%)</option><option>Mayor (2,5–&lt;5%)</option><option>Minor (&lt; 2,5%)</option></select>
+                  <select value={status} onChange={(event) => setStatus(event.target.value)}><option value="ALL">Semua Status</option><option>Critical</option><option>Mayor</option><option>Minor</option></select>
                 </label>
                 <label>Pengamat
-                  <input type="search" placeholder="Nama / tim / lokasi" />
+                  <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nama / tim / lokasi" />
                 </label>
               </div>
               <details className="advancedFilters">
@@ -145,26 +177,26 @@ export default function Home() {
                   <span className="badge critical">Critical ≥ 5%</span>
                   <span className="activeSummary">Filter aktif: Semua PG · 10 MG</span>
                 </div>
-                <button type="button" className="softButton">↺ Reset Filter</button>
+                <button type="button" className="softButton" onClick={() => { setPg("ALL"); setRegion("ALL"); setAge("10 MG"); setMonth("ALL"); setStatus("ALL"); setSearch(""); }}>↺ Reset Filter</button>
               </div>
             </section>
 
             <section className="kpiGrid">
               <article className="kpiCard emerald">
                 <div className="kpiLabel"><span>Jumlah Lokasi Pengamatan <b title="Jumlah lokasi unik pada filter aktif">ⓘ</b></span><span>📍</span></div>
-                <strong>—</strong><small>Menunggu data</small>
+                <strong>{dashboard.kpis.totalLocations.toLocaleString("id-ID")}</strong><small>{dashboard.kpis.totalSamples.toLocaleString("id-ID")} sampel</small>
               </article>
               <article className="kpiCard amber">
                 <div className="kpiLabel"><span>Rata-rata % Mealybug <b title="Rata-rata persentase pada filter aktif">ⓘ</b></span><span>📈</span></div>
-                <strong>—</strong><small>Menunggu data</small>
+                <strong>{dashboard.kpis.avgRatePct.toFixed(2)}%</strong><small>Rata-rata filter aktif</small>
               </article>
               <article className="kpiCard rose">
                 <div className="kpiLabel"><span>Lokasi Critical (≥ 5%)</span><span>🚨</span></div>
-                <strong>—</strong><small>Menunggu verifikasi</small>
+                <strong>{dashboard.kpis.criticalLocations.toLocaleString("id-ID")}</strong><small>{dashboard.statusCounts.Critical.toLocaleString("id-ID")} pengamatan</small>
               </article>
               <article className="kpiCard sky">
                 <div className="kpiLabel"><span>Jumlah Pengamatan</span><span>🧭</span></div>
-                <strong>—</strong><small>Menunggu data</small>
+                <strong>{dashboard.kpis.totalObservations.toLocaleString("id-ID")}</strong><small>Data terverifikasi</small>
               </article>
             </section>
 
@@ -184,7 +216,7 @@ export default function Home() {
                     </div>
                     <div className="lineChart" aria-label="Contoh tren persentase">
                       <div className="chartGrid"><i /><i /><i /><i /></div>
-                      <div className="trendBars">{trendValues.map((value, index) => <span key={index} style={{ height: `${value * 16}%` }} title={`${value}%`} />)}</div>
+                      <div className="trendBars">{dashboard.trend.map((item, index) => <span key={`${item.month}-${index}`} style={{ height: `${Math.min(95, item.rate * 100 * 16)}%` }} title={`${item.month}: ${(item.rate * 100).toFixed(2)}%`} />)}</div>
                     </div>
                   </article>
 
@@ -210,7 +242,13 @@ export default function Home() {
                       <select className="compactSelect"><option>Tertinggi</option><option>Terendah</option></select>
                     </div>
                     <div className="emptyChart">
-                      <span>Data lokasi akan ditampilkan dari Supabase PostgreSQL</span>
+                      {dashboard.topLocations.length ? (
+                        <div className="topLocationList">
+                          {dashboard.topLocations.map((item) => (
+                            <div key={`${item.pg}-${item.block}`}><strong>{item.block}</strong><span>{item.pg} · {item.region}</span><b>{(item.rate * 100).toFixed(2)}%</b></div>
+                          ))}
+                        </div>
+                      ) : <span>Tidak ada lokasi pada filter aktif</span>}
                     </div>
                   </article>
 
@@ -218,11 +256,15 @@ export default function Home() {
                     <div className="cardHead"><div><h2>Distribusi Status & Ringkasan per PG</h2><p>Proporsi Minor, Mayor, dan Critical.</p></div></div>
                     <div className="distribution">
                       <div className="donut">
-                        <div><strong>{statusDistribution.length}</strong><span>Status</span></div>
+                        <div><strong>{dashboard.kpis.totalObservations}</strong><span>Pengamatan</span></div>
                       </div>
                       <div className="statusLegend">
-                        {statusDistribution.map((item) => (
-                          <div key={item.name}><span style={{ background: item.color }} /><strong>{item.name}</strong><b>{item.value}%</b></div>
+                        {([
+                          { name: "Minor", value: dashboard.statusCounts.Minor, color: "#059669" },
+                          { name: "Mayor", value: dashboard.statusCounts.Mayor, color: "#d97706" },
+                          { name: "Critical", value: dashboard.statusCounts.Critical, color: "#dc2626" },
+                        ]).map((item) => (
+                          <div key={item.name}><span style={{ background: item.color }} /><strong>{item.name}</strong><b>{item.value.toLocaleString("id-ID")}</b></div>
                         ))}
                       </div>
                     </div>
@@ -233,11 +275,20 @@ export default function Home() {
                   <div className="cardHead">
                     <div><h2>Matriks Status EWS per Lokasi</h2><p>Klik kartu lokasi untuk fokus di peta atau lihat trace.</p></div>
                     <div className="matrixTools">
-                      <input type="search" placeholder="Cari kode lokasi..." />
+                      <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari kode lokasi..." />
                       <select className="compactSelect"><option>% Mealybug Tertinggi</option><option>% Mealybug Terendah</option></select>
                     </div>
                   </div>
-                  <div className="emptyMatrix">Matriks lokasi akan tersinkron setelah tabel pengamatan tersedia di Supabase.</div>
+                  {dashboard.topLocations.length ? (
+                    <div className="matrixGrid">
+                      {dashboard.topLocations.slice(0, 12).map((item) => (
+                        <div className="locationMatrixCard" key={`${item.pg}-${item.block}`}>
+                          <div><strong>{item.block}</strong><span>{item.pg} · {item.region}</span></div>
+                          <b>{(item.rate * 100).toFixed(2)}%</b>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <div className="emptyMatrix">Tidak ada lokasi pada filter aktif.</div>}
                 </article>
               </>
             )}
