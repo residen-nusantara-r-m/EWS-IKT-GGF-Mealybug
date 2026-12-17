@@ -1,6 +1,15 @@
 import type { AppProps } from "next/app";
+import Head from "next/head";
 import "../styles/globals.css";
 
 export default function App({ Component, pageProps }: AppProps) {
-  return <Component {...pageProps} />;
+  return (
+    <>
+      <Head>
+        <link rel="stylesheet" href="/css/ews-theme.css" />
+        <link rel="stylesheet" href="/vendor/leaflet.css" />
+      </Head>
+      <Component {...pageProps} />
+    </>
+  );
 }
