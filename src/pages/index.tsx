@@ -1,7 +1,23 @@
 import Head from "next/head";
 import Link from "next/link";
-import Script from "next/script";
 import { useEffect, useState } from "react";
+import fs from "node:fs";
+import path from "node:path";
+import { Line, Bar, Doughnut } from "react-chartjs-2";
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  ArcElement,
+  Tooltip,
+  Legend,
+  Filler,
+} from "chart.js";
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend, Filler);
 
 type DashboardData = {
   kpis: { totalLocations: number; avgRatePct: number; criticalLocations: number; totalObservations: number; totalSamples: number };
@@ -21,8 +37,8 @@ const emptyDashboard: DashboardData = {
   months: [],
 };
 
-export default function Home() {
-  const [data, setData] = useState<DashboardData>(emptyDashboard);
+export default function Home({ initialData }: { initialData: DashboardData }) {
+  const [data, setData] = useState<DashboardData>(initialData);
   const [tab, setTab] = useState("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [health, setHealth] = useState<any>(null);
@@ -45,22 +61,32 @@ export default function Home() {
   }, [pg, region, age, month, status, search]);
 
   useEffect(() => {
-    if (!(window as any).L) return;
     const el = document.getElementById("ggp-live-map");
     if (!el) return;
-    el.innerHTML = "";
-    const map = (window as any).L.map("ggp-live-map").setView([-4.9, 105.4], 9);
-    (window as any).L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      attribution: "Citra Satelit © Esri",
-      maxZoom: 18,
-    }).addTo(map);
-    data.topLocations.slice(0, 40).forEach((item, index) => {
-      const lat = -4.78 - (index % 12) * 0.055 - (item.pg === "PG 3" ? 0.35 : item.pg === "PG 4" ? 0.7 : 0);
-      const lng = 105.18 + (index % 10) * 0.055 + (item.pg === "PG 2" ? 0.12 : item.pg === "PG 3" ? 0.32 : item.pg === "PG 4" ? 0.55 : 0);
-      const color = item.rate >= 0.05 ? "#dc2626" : item.rate >= 0.025 ? "#f59e0b" : "#10b981";
-      (window as any).L.circleMarker([lat, lng], { radius: 7, color, fillColor: color, fillOpacity: 0.9 }).addTo(map)
-        .bindPopup(`<strong>${item.pg} · ${item.block}</strong><br>${(item.rate * 100).toFixed(2)}% · ${item.region}`);
+    let map: any;
+    let cancelled = false;
+
+    import("leaflet").then((L) => {
+      if (cancelled) return;
+      el.innerHTML = "";
+      map = L.map("ggp-live-map").setView([-4.9, 105.4], 9);
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+        attribution: "Citra Satelit © Esri",
+        maxZoom: 18,
+      }).addTo(map);
+      data.topLocations.slice(0, 40).forEach((item, index) => {
+        const lat = -4.78 - (index % 12) * 0.055 - (item.pg === "PG 3" ? 0.35 : item.pg === "PG 4" ? 0.7 : 0);
+        const lng = 105.18 + (index % 10) * 0.055 + (item.pg === "PG 2" ? 0.12 : item.pg === "PG 3" ? 0.32 : item.pg === "PG 4" ? 0.55 : 0);
+        const color = item.rate >= 0.05 ? "#dc2626" : item.rate >= 0.025 ? "#f59e0b" : "#10b981";
+        L.circleMarker([lat, lng], { radius: 7, color, fillColor: color, fillOpacity: 0.9 }).addTo(map)
+          .bindPopup(`<strong>${item.pg} · ${item.block}</strong><br>${(item.rate * 100).toFixed(2)}% · ${item.region}`);
+      });
     });
+
+    return () => {
+      cancelled = true;
+      if (map) map.remove();
+    };
   }, [tab, data.topLocations]);
 
   const supabaseStatus = health?.supabase?.connected ? "Supabase terhubung" : "Memeriksa Supabase";
@@ -71,7 +97,6 @@ export default function Home() {
         <title>Dashboard Monitoring EWS MealyBug — IKT GGF</title>
         <meta name="description" content="Dashboard EWS MealyBug IKT GGF" />
       </Head>
-      <Script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" strategy="afterInteractive" />
 
       <div className="ews-shell">
         <aside id="ews-sidebar" className={`ews-sidebar${sidebarOpen ? " open" : ""}`}>
@@ -135,15 +160,15 @@ export default function Home() {
             {tab === "overview" && (
               <div className="tab-pane">
                 <div className="charts-grid-2">
-                  <section className="card"><div className="card-head"><div><h2>Tren Rata-rata % Mealybug per PG</h2><p>Pergerakan rata-rata persentase sesuai filter aktif.</p></div></div><div className="chart-box"><div className="trendBars">{data.trend.map((item, index) => <span key={index} style={{ height: `${Math.max(6, item.rate * 100 * 12)}%` }} title={`${item.month}: ${(item.rate * 100).toFixed(2)}%`} />)}</div></div></section>
-                  <section className="card"><div className="card-head"><div><h2>Perubahan Persentase Antarperiode</h2><p>Perubahan poin persentase dibanding periode sebelumnya.</p></div></div><div className="chart-box"><div className="delta-bars">{data.trend.map((item, index) => <span key={index} className={index % 2 ? "up" : "down"} style={{ height: `${Math.max(8, item.rate * 100 * 12)}%` }} />)}</div></div></section>
+                  <section className="card"><div className="card-head"><div><h2>Tren Rata-rata % Mealybug per PG</h2><p>Pergerakan rata-rata persentase sesuai filter aktif.</p></div></div><div className="chart-box"><Line data={{ labels: data.trend.map((item) => item.month), datasets: [{ label: "Rata-rata % Mealybug", data: data.trend.map((item) => Number((item.rate * 100).toFixed(2))), borderColor: "#059669", backgroundColor: "rgba(5,150,105,.12)", fill: true, tension: 0.35, pointRadius: 3 }] }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { callback: (value) => `${value}%` } } } }} /></div></section>
+                  <section className="card"><div className="card-head"><div><h2>Perubahan Persentase Antarperiode</h2><p>Perubahan poin persentase dibanding periode sebelumnya.</p></div></div><div className="chart-box"><Bar data={{ labels: data.trend.map((item) => item.month), datasets: [{ label: "Poin persentase", data: data.trend.map((item, index, all) => index === 0 ? 0 : Number(((item.rate - all[index - 1].rate) * 100).toFixed(2))), backgroundColor: data.trend.map((item, index, all) => index === 0 || item.rate >= all[index - 1].rate ? "#dc2626" : "#059669"), borderRadius: 5 }] }} options={{ responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }} /></div></section>
                 </div>
 
                 <section id="live-map-section" className="card"><div className="card-head"><div><h2>Live Maps PG 1–4</h2><p>Lokasi hasil filter, merah Critical, kuning Mayor, hijau Minor.</p></div></div><div className="map-layout"><div id="ggp-live-map" /><div id="map-hotspot-list" className="hotspot-list">{data.topLocations.slice(0, 12).map((item) => <div className="hotspot-item" key={`${item.pg}-${item.block}`}><strong>{item.pg} · {item.block}</strong><span className={`badge badge-${item.rate >= 0.05 ? "critical" : item.rate >= 0.025 ? "mayor" : "minor"}`}>{(item.rate * 100).toFixed(2)}%</span><div>{item.region}</div></div>)}</div></div></section>
 
                 <div className="charts-grid-2">
-                  <section className="card"><div className="card-head"><div><h2>10 Lokasi dengan Persentase Mealybug</h2><p>Tertinggi pada filter aktif.</p></div></div><div className="chart-box"><div className="top-location-list">{data.topLocations.map((item) => <div key={`${item.pg}-${item.block}`}><strong>{item.block}</strong><span>{item.pg} · {item.region}</span><b>{(item.rate * 100).toFixed(2)}%</b></div>)}</div></div></section>
-                  <section className="card"><div className="card-head"><div><h2>Distribusi Status &amp; Ringkasan per PG</h2><p>Minor, Mayor, dan Critical.</p></div></div><div className="chart-box"><div className="status-summary"><div className="status-donut"><strong>{data.kpis.totalObservations}</strong><span>Pengamatan</span></div><div className="status-legend"><div><span className="minor-dot" /><strong>Minor</strong><b>{data.statusCounts.Minor}</b></div><div><span className="mayor-dot" /><strong>Mayor</strong><b>{data.statusCounts.Mayor}</b></div><div><span className="critical-dot" /><strong>Critical</strong><b>{data.statusCounts.Critical}</b></div></div></div></div></section>
+                  <section className="card"><div className="card-head"><div><h2>10 Lokasi dengan Persentase Mealybug</h2><p>Tertinggi pada filter aktif.</p></div></div><div className="chart-box"><Bar data={{ labels: data.topLocations.map((item) => item.block), datasets: [{ label: "% Mealybug", data: data.topLocations.map((item) => Number((item.rate * 100).toFixed(2))), backgroundColor: data.topLocations.map((item) => item.rate >= 0.05 ? "#dc2626" : item.rate >= 0.025 ? "#d97706" : "#059669"), borderRadius: 5 }] }} options={{ indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { beginAtZero: true, ticks: { callback: (value) => `${value}%` } } } }} /></div></section>
+                  <section className="card"><div className="card-head"><div><h2>Distribusi Status &amp; Ringkasan per PG</h2><p>Minor, Mayor, dan Critical.</p></div></div><div className="chart-box"><Doughnut data={{ labels: ["Minor", "Mayor", "Critical"], datasets: [{ data: [data.statusCounts.Minor, data.statusCounts.Mayor, data.statusCounts.Critical], backgroundColor: ["#059669", "#d97706", "#dc2626"], borderWidth: 2 }] }} options={{ responsive: true, maintainAspectRatio: false, cutout: "68%", plugins: { legend: { position: "bottom" } } }} /></div></section>
                 </div>
 
                 <section className="card"><div className="card-head"><div><h2>Matriks Status EWS per Lokasi</h2><p>Klik lokasi untuk lihat persentase dan status terkini.</p></div></div><div className="matrix-grid">{data.topLocations.map((item) => <article className="matrix-card" key={`${item.pg}-${item.block}`}><div><strong>{item.pg} · {item.block}</strong><span>{item.region}</span></div><b className={item.rate >= 0.05 ? "text-critical" : item.rate >= 0.025 ? "text-mayor" : "text-minor"}>{(item.rate * 100).toFixed(2)}%</b></article>)}</div></section>
@@ -162,4 +187,60 @@ export default function Home() {
       </div>
     </>
   );
+}
+
+export async function getServerSideProps() {
+  const seedPath = path.join(process.cwd(), "storage", "seed", "qc_workbook.json");
+  const seed = JSON.parse(fs.readFileSync(seedPath, "utf8"));
+  const records = (seed.records || []).filter((item: any) => item.age === "10 MG");
+  const classify = (rate: number) => rate >= 0.05 ? "Critical" : rate >= 0.025 ? "Mayor" : "Minor";
+  const locations = new Set(records.map((item: any) => `${item.pg}-${item.block}`));
+  const statusCounts = {
+    Minor: records.filter((item: any) => classify(Number(item.rate || 0)) === "Minor").length,
+    Mayor: records.filter((item: any) => classify(Number(item.rate || 0)) === "Mayor").length,
+    Critical: records.filter((item: any) => classify(Number(item.rate || 0)) === "Critical").length,
+  };
+  const avgRate = records.length ? records.reduce((sum: number, item: any) => sum + Number(item.rate || 0), 0) / records.length : 0;
+  const locationMap = new Map<string, any[]>();
+  records.forEach((item: any) => {
+    const key = `${item.pg}-${item.block}`;
+    locationMap.set(key, [...(locationMap.get(key) || []), item]);
+  });
+  const topLocations = [...locationMap.entries()].map(([key, items]) => ({
+    block: String(items[0].block || ""),
+    pg: String(items[0].pg || ""),
+    region: String(items[0].region || ""),
+    rate: items.reduce((sum, item) => sum + Number(item.rate || 0), 0) / items.length,
+    observations: items.length,
+  })).sort((a, b) => b.rate - a.rate).slice(0, 10);
+  const monthMap = new Map<string, any[]>();
+  records.forEach((item: any) => {
+    const key = String(item.month || "Tanpa Bulan");
+    monthMap.set(key, [...(monthMap.get(key) || []), item]);
+  });
+  const trend = [...monthMap.entries()].map(([month, items]) => ({
+    month,
+    rate: items.reduce((sum: number, item: any) => sum + Number(item.rate || 0), 0) / items.length,
+  })).sort((a, b) => a.month.localeCompare(b.month));
+  const regions = [...new Set(records.map((item: any) => item.region).filter(Boolean))].sort();
+  const months = [...new Set(records.map((item: any) => item.month).filter(Boolean))].sort();
+
+  return {
+    props: {
+      initialData: {
+        kpis: {
+          totalLocations: locations.size,
+          avgRatePct: Number((avgRate * 100).toFixed(2)),
+          criticalLocations: new Set(records.filter((item: any) => classify(Number(item.rate || 0)) === "Critical").map((item: any) => `${item.pg}-${item.block}`)).size,
+          totalObservations: records.length,
+          totalSamples: records.reduce((sum: number, item: any) => sum + Number(item.samples || 0), 0),
+        },
+        statusCounts,
+        topLocations,
+        trend,
+        regions,
+        months,
+      },
+    },
+  };
 }

@@ -1,9 +1,11 @@
 import Head from "next/head";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import fs from "node:fs";
+import path from "node:path";
 
-export default function SapMitigasi() {
-  const [data, setData] = useState<any>(null);
+export default function SapMitigasi({ initialData }: { initialData: any }) {
+  const [data, setData] = useState<any>(initialData);
   const [pg, setPg] = useState("ALL");
   const [activity, setActivity] = useState("ALL");
   const [search, setSearch] = useState("");
@@ -30,4 +32,55 @@ export default function SapMitigasi() {
       </div>
     </>
   );
+}
+
+export async function getServerSideProps() {
+  const seedPath = path.join(process.cwd(), "storage", "seed", "sap_mitigasi.json");
+  const rows = JSON.parse(fs.readFileSync(seedPath, "utf8")) as Array<{ pg: string; lokasi: string; aktivitas: string; months: number[] }>;
+  const byLocation = new Map<string, typeof rows>();
+  rows.forEach((row) => {
+    const key = `${row.pg}-${row.lokasi}`;
+    byLocation.set(key, [...(byLocation.get(key) || []), row]);
+  });
+  const matrix = [...byLocation.entries()].map(([key, items]) => {
+    const first = items[0];
+    const ant = items.find((item) => item.aktivitas === "Psg Umpan Semut");
+    const spray = items.find((item) => item.aktivitas === "Spray Batang");
+    const antMonths = ant?.months || Array(12).fill(0);
+    const sprayMonths = spray?.months || Array(12).fill(0);
+    const antPct = antMonths.reduce((sum, value) => sum + value, 0) / 12 * 100;
+    const sprayPct = sprayMonths.reduce((sum, value) => sum + value, 0) / 12 * 100;
+    return {
+      key,
+      pg: first.pg,
+      lokasi: first.lokasi,
+      status: "PSFC",
+      umur: 8,
+      effective: 8.5,
+      netto: 10,
+      activity: "Umpan + Spray",
+      antMonths,
+      sprayMonths,
+      pct: Number(((antPct + sprayPct) / 2).toFixed(1)),
+    };
+  });
+  const antRows = rows.filter((row) => row.aktivitas === "Psg Umpan Semut");
+  const sprayRows = rows.filter((row) => row.aktivitas === "Spray Batang");
+  const average = (items: typeof rows) => items.length
+    ? items.reduce((sum, row) => sum + row.months.reduce((monthSum, value) => monthSum + value, 0) / 12 * 100, 0) / items.length
+    : 0;
+  return {
+    props: {
+      initialData: {
+        kpis: {
+          locations: byLocation.size,
+          ant: Number(average(antRows).toFixed(1)),
+          spray: Number(average(sprayRows).toFixed(1)),
+          routine: matrix.filter((item) => item.pct >= 75).length,
+          low: matrix.filter((item) => item.pct < 50).length,
+        },
+        matrix,
+      },
+    },
+  };
 }
