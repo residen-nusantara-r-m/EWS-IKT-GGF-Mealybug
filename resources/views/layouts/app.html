@@ -1,29 +1,38 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{% block title %}EWS MealyBug IKT — PT Great Giant Pineapple{% endblock %}</title>
+  <title>{% block title %}EWS MealyBug IKT — PT Great Giant Foods{% endblock %}</title>
   <meta name="csrf-token" content="{{ csrf_token }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/leaflet.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/ews-theme.css') }}">
   {% block head_extra %}{% endblock %}
 </head>
 <body>
+  <!-- Cinematic Morning Banana Plantation & Drone Backdrop -->
+  <div id="cinema-backdrop" class="cinema-backdrop" aria-hidden="true">
+    <div class="cinema-scene cinema-scene-1"></div>
+    <div class="cinema-scene cinema-scene-2"></div>
+    <div class="cinema-scrim"></div>
+  </div>
+
   <div class="ews-shell">
     {% include "partials/sidebar.html" %}
     <div class="ews-main">
       <header class="ews-topbar">
         <div style="display:flex;align-items:center;gap:12px;">
-          <button type="button" class="btn btn-soft btn-sm mobile-menu-btn" onclick="toggleSidebar()" aria-label="Buka menu">☰ Menu</button>
+          <button type="button" class="btn btn-soft btn-sm mobile-menu-btn" onclick="toggleSidebar()" aria-label="Buka menu">☰</button>
+          <img src="{{ url_for('static', filename='img/ggf-logo.png') }}" alt="GGF Logo" style="height:34px;width:auto;object-fit:contain;">
           <div class="topbar-title">
             <h1>{% block page_title %}Early Warning System Banana Commodity{% endblock %}</h1>
-            <p>{% block page_subtitle %}Instalasi Karantina Tumbuhan (PT Great Giant Pineapple) · Monitoring Mealybug PG 1–4{% endblock %}</p>
+            <p>{% block page_subtitle %}Instalasi Karantina Tumbuhan (PT Great Giant Foods) · Monitoring Mealybug &amp; SAP PG 1–4{% endblock %}</p>
           </div>
         </div>
         <div class="topbar-right">
+          <button type="button" id="btn-theme-toggle" class="btn btn-soft btn-sm" onclick="toggleThemeMode()" title="Mode Terang / Gelap">🌙 Gelap</button>
           <a href="https://goo.gl/maps/jCmckHb72H48NRmq8" target="_blank" rel="noopener noreferrer" class="btn btn-soft btn-sm">
-            🗺️ Peta Induk My Maps GGP
+            🗺️ My Maps GGF
           </a>
           {% if current_user %}
           <div class="user-pill">
@@ -44,11 +53,53 @@
   </div>
   <script src="{{ url_for('static', filename='vendor/vendor-charts-map.js') }}"></script>
   <script>
-    function toggleSidebar() {
-      const sb = document.getElementById('ews-sidebar');
-      if (sb) sb.classList.toggle('open');
-    }
     window.EWS_CSRF = document.querySelector('meta[name="csrf-token"]')?.content || '';
+
+    function toggleSidebar() {
+      document.getElementById('ews-sidebar')?.classList.toggle('open');
+    }
+
+    function toggleCompactSidebar() {
+      const sb = document.getElementById('ews-sidebar');
+      if (!sb) return;
+      sb.classList.toggle('collapsed');
+      localStorage.setItem('ews_sidebar_collapsed', sb.classList.contains('collapsed') ? '1' : '0');
+    }
+
+    function applySavedTheme() {
+      const saved = localStorage.getItem('ews_theme') || 'light';
+      document.documentElement.setAttribute('data-theme', saved);
+      const btn = document.getElementById('btn-theme-toggle');
+      if (btn) btn.textContent = saved === 'dark' ? '☀️ Terang' : '🌙 Gelap';
+    }
+
+    function toggleThemeMode() {
+      const cur = document.documentElement.getAttribute('data-theme') || 'light';
+      const next = cur === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('ews_theme', next);
+      applySavedTheme();
+    }
+
+    function toggleCinemaAnim() {
+      const bg = document.getElementById('cinema-backdrop');
+      const btn = document.getElementById('btn-cinema-toggle');
+      if (!bg) return;
+      const paused = bg.classList.toggle('cinema-paused');
+      localStorage.setItem('ews_cinema_paused', paused ? '1' : '0');
+      if (btn) btn.textContent = paused ? '▶️ Putar Latar' : '⏸️ Jeda Latar';
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      applySavedTheme();
+      if (localStorage.getItem('ews_sidebar_collapsed') === '1') {
+        document.getElementById('ews-sidebar')?.classList.add('collapsed');
+      }
+      if (localStorage.getItem('ews_cinema_paused') === '1') {
+        document.getElementById('cinema-backdrop')?.classList.add('cinema-paused');
+        const btn = document.getElementById('btn-cinema-toggle');
+        if (btn) btn.textContent = '▶️ Putar Latar';
+      }
+    });
   </script>
   {% block scripts %}{% endblock %}
 </body>

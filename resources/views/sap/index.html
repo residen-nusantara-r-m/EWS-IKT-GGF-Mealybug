@@ -1,0 +1,300 @@
+{% extends "layouts/app.html" %}
+{% block title %}EWS Mitigasi OPT — PT Great Giant Foods{% endblock %}
+{% block page_title %}EWS Mitigasi OPT{% endblock %}
+{% block page_subtitle %}Monitoring kepatuhan aplikasi pengendalian vektor semut &amp; spray batang pisang per PG, lokasi, status tanaman (PSY1/PSY2/PSY3/PSFC), luas efektif, dan bulan.{% endblock %}
+
+{% block content %}
+<section class="filter-panel" style="padding:14px 16px;">
+  <div class="filter-grid" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+    <div class="field-group">
+      <label for="sap-pg">Plantation Group</label>
+      <select id="sap-pg" class="field-input" onchange="loadSapSummary()">
+        <option value="ALL">Semua PG (1–4)</option>
+        <option value="PG 1">PG 1</option>
+        <option value="PG 2">PG 2</option>
+        <option value="PG 3">PG 3</option>
+        <option value="PG 4">PG 4</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="sap-aktivitas">Aktivitas TK (SAP)</label>
+      <select id="sap-aktivitas" class="field-input" onchange="loadSapSummary()">
+        <option value="ALL">Semua Aktivitas</option>
+        <option value="Psg Umpan Semut">Psg Umpan Semut</option>
+        <option value="Spray Batang">Spray Batang Pisang</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="sap-status-tanaman">Status Tanaman</label>
+      <select id="sap-status-tanaman" class="field-input" onchange="loadSapSummary()">
+        <option value="ALL">Semua Status (PSY1–PSFC)</option>
+        <option value="PSY1">PSY1 (Tanaman Tahun 1)</option>
+        <option value="PSY2">PSY2 (Tanaman Tahun 2)</option>
+        <option value="PSY3">PSY3 (Tanaman Tahun 3)</option>
+        <option value="PSFC">PSFC (First Cycle)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="sap-bulan">Filter Bulan Aplikasi</label>
+      <select id="sap-bulan" class="field-input" onchange="loadSapSummary()">
+        <option value="ALL">Semua Bulan (1–12)</option>
+        <option value="1">Bulan 1 (Jan)</option><option value="2">Bulan 2 (Feb)</option>
+        <option value="3">Bulan 3 (Mar)</option><option value="4">Bulan 4 (Apr)</option>
+        <option value="5">Bulan 5 (Mei)</option><option value="6">Bulan 6 (Jun)</option>
+        <option value="7">Bulan 7 (Jul)</option><option value="8">Bulan 8 (Agu)</option>
+        <option value="9">Bulan 9 (Sep)</option><option value="10">Bulan 10 (Okt)</option>
+        <option value="11">Bulan 11 (Nov)</option><option value="12">Bulan 12 (Des)</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="sap-sort">Urutkan Kepatuhan</label>
+      <select id="sap-sort" class="field-input" onchange="loadSapSummary()">
+        <option value="pct_desc">Rutin / Tertinggi Dulu</option>
+        <option value="pct_asc">Belum / Terendah Dulu</option>
+        <option value="lokasi_asc">PG &amp; Kode Lokasi</option>
+      </select>
+    </div>
+    <div class="field-group">
+      <label for="sap-search">Cari Kode Lokasi</label>
+      <input id="sap-search" type="search" class="field-input" placeholder="cth: 17G, 33D, 413Z..." oninput="loadSapSummary()">
+    </div>
+  </div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap;">
+    <button type="button" class="btn btn-soft btn-sm" onclick="exportSapCsv()">⬇️ Ekspor CSV</button>
+    <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">🖨️ Cetak / Laporan PDF</button>
+  </div>
+</section>
+
+<section class="kpi-grid">
+  <article class="kpi-card kpi-emerald">
+    <div class="kpi-label"><span>Lokasi Terpantau SAP</span><span>📍</span></div>
+    <div class="kpi-value" id="sap-kpi-locs">—</div>
+    <div class="kpi-sub">Data aktual Verifikasi Mitigasi OPT</div>
+  </article>
+  <article class="kpi-card kpi-amber">
+    <div class="kpi-label"><span>Rata-rata Umpan Semut</span><span>🐜</span></div>
+    <div class="kpi-value" id="sap-kpi-umpan">—</div>
+    <div class="kpi-sub">Pengendalian vektor pembawa mealybug</div>
+  </article>
+  <article class="kpi-card kpi-sky">
+    <div class="kpi-label"><span>Rata-rata Spray Batang</span><span>🚿</span></div>
+    <div class="kpi-value" id="sap-kpi-spray">—</div>
+    <div class="kpi-sub">Aplikasi tenaga kerja (TK) per lokasi</div>
+  </article>
+  <article class="kpi-card kpi-rose">
+    <div class="kpi-label"><span>Kepatuhan Rutin (≥ 75%)</span><span>⚡</span></div>
+    <div class="kpi-value" id="sap-kpi-rajin">—</div>
+    <div class="kpi-sub" id="sap-kpi-kurang">Perlu Perhatian (&lt; 50%): —</div>
+  </article>
+</section>
+
+<div class="charts-grid-2">
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Tren Kepatuhan Bulanan SAP (%)</h2>
+        <p>Persentase lokasi yang mengaplikasikan Umpan Semut &amp; Spray Batang tiap bulan (Jan–Des).</p>
+      </div>
+    </div>
+    <div class="chart-box"><canvas id="chart-sap-monthly"></canvas></div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div>
+        <h2>Ringkasan Kepatuhan per PG</h2>
+        <p>Perbandingan persentase Umpan Semut vs Spray Batang di PG 1–4.</p>
+      </div>
+    </div>
+    <div id="sap-pg-cards" style="display:flex;flex-direction:column;gap:10px;"></div>
+  </section>
+</div>
+
+<section class="card" style="margin-bottom:18px;">
+  <div class="card-head">
+    <div>
+      <h2>Distribusi Lokasi: Sudah Full / Rutin vs Belum Dilaksanakan</h2>
+      <p>Memudahkan identifikasi cepat lokasi yang sudah penuh melaksanakan Umpan Semut &amp; Spray Batang vs yang belum.</p>
+    </div>
+  </div>
+  <div style="height:220px;position:relative;"><canvas id="chart-sap-compliance"></canvas></div>
+</section>
+
+<section class="card">
+  <div class="card-head">
+    <div>
+      <h2>Matriks Verifikasi Mitigasi OPT per Lokasi &amp; Aktivitas</h2>
+      <p>Menampilkan Status Tanaman (PSY1/PSY2/PSY3/PSFC), Umur (Bulan), Hasil Efektif vs Luas Netto (HA), serta status tiap bulan.</p>
+    </div>
+  </div>
+  <div class="table-wrap">
+    <table class="ews-table">
+      <thead>
+        <tr>
+          <th>PG</th><th>Lokasi</th><th>Status</th><th>Umur (Bln)</th><th>Efektif / Netto (HA)</th><th>Cakupan</th><th>Aktivitas</th>
+          <th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th>
+          <th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th>
+          <th>Jml</th><th>%</th><th>Status</th>
+        </tr>
+      </thead>
+      <tbody id="sap-tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card" style="margin-top:18px;">
+  <div class="card-head">
+    <div>
+      <h2>Analisis Korelasi Mitigasi OPT vs Risiko Mealybug &amp; Status Tanaman</h2>
+      <p>Keterkaitan antara kepatuhan <strong>Umpan Semut</strong> (pengendali vektor semut), <strong>Spray Batang</strong>, <strong>Status Tanaman</strong> (PSY1/PSY2/PSY3/PSFC), <strong>Umur (Bulan)</strong>, dan <strong>Hasil Efektif (HA) vs Luas Netto (HA)</strong>.</p>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-bottom:14px;">
+    <div style="padding:12px;border-radius:12px;background:var(--bg-surface-soft);border:1px solid var(--border-warm);">
+      <strong style="font-size:0.86rem;">🐜 Korelasi Umpan Semut</strong>
+      <p style="font-size:0.78rem;color:var(--ink-secondary);margin-top:4px;">Semut adalah vektor utama penyebaran Mealybug. Lokasi dengan kepatuhan Umpan Semut rendah (&lt;50%) cenderung memiliki eskalasi % Mealybug lebih tinggi pada umur buah 8–10 MG.</p>
+    </div>
+    <div style="padding:12px;border-radius:12px;background:var(--bg-surface-soft);border:1px solid var(--border-warm);">
+      <strong style="font-size:0.86rem;">🌱 Status Tanaman &amp; Umur (Bulan)</strong>
+      <p style="font-size:0.78rem;color:var(--ink-secondary);margin-top:4px;">Mencakup fase <strong>PSY1</strong> (0–12 bln), <strong>PSY2</strong> (0–12 bln), <strong>PSY3</strong> (0–12 bln), dan <strong>PSFC</strong> (0–8 bln). Fokus pengendalian intensif diperlukan saat memasuki fase generatif (6–10 bulan).</p>
+    </div>
+    <div style="padding:12px;border-radius:12px;background:var(--bg-surface-soft);border:1px solid var(--border-warm);">
+      <strong style="font-size:0.86rem;">📐 Hasil Efektif vs Luas Netto</strong>
+      <p style="font-size:0.78rem;color:var(--ink-secondary);margin-top:4px;">Memastikan seluruh luasan netto (HA) lokasi ter-cover penuh oleh realisasi tenaga kerja (TK) pada tanggal pelaksanaan SAP.</p>
+    </div>
+  </div>
+  <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:0.76rem;padding:10px 12px;border-radius:10px;background:var(--bg-surface-soft);border:1px solid var(--border-warm);">
+    <span><strong>Simbol Matriks:</strong></span>
+    <span><strong style="color:#059669;">✔</strong> Terlaksana &amp; terverifikasi</span>
+    <span><strong style="color:#d97706;">◷</strong> Terlaksana, menunggu verifikasi</span>
+    <span><strong style="color:#dc2626;">✕</strong> Tidak terlaksana hingga panen</span>
+    <span><strong style="color:#ea580c;">!</strong> Terlaksana terlambat</span>
+    <span><strong style="color:#64748b;">—</strong> Tidak dijadwalkan (tidak ada aktivitas tanam pisang)</span>
+    <span><strong style="color:#64748b;">…</strong> Belum jatuh tempo / data belum tersedia</span>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let sapChart = null;
+let sapComplianceChart = null;
+async function loadSapSummary() {
+  const params = new URLSearchParams({
+    pg: document.getElementById('sap-pg').value,
+    aktivitas: document.getElementById('sap-aktivitas').value,
+    status_tanaman: document.getElementById('sap-status-tanaman').value,
+    bulan: document.getElementById('sap-bulan').value,
+    sort: document.getElementById('sap-sort').value,
+    q: document.getElementById('sap-search').value,
+  });
+  const res = await fetch('/api/sap/summary?' + params.toString());
+  const data = await res.json();
+  if (!data.ok) return;
+
+  const k = data.kpis;
+  document.getElementById('sap-kpi-locs').textContent = k.total_locations;
+  document.getElementById('sap-kpi-umpan').textContent = k.avg_umpan_pct.toFixed(1) + '%';
+  document.getElementById('sap-kpi-spray').textContent = k.avg_spray_pct.toFixed(1) + '%';
+  document.getElementById('sap-kpi-rajin').textContent = `${k.rajin_count} Rajin (≥75%)`;
+  document.getElementById('sap-kpi-kurang').textContent = `${k.kurang_count} lokasi kurang aplikasi (<50%)`;
+
+  const ctx = document.getElementById('chart-sap-monthly');
+  if (ctx) {
+    if (sapChart) sapChart.destroy();
+    sapChart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: data.monthly.labels,
+        datasets: [
+          { label: 'Psg Umpan Semut (%)', data: data.monthly.umpan_pct, borderColor: '#059669', backgroundColor: '#05966922', borderWidth: 3, tension: 0.25 },
+          { label: 'Spray Batang (%)', data: data.monthly.spray_pct, borderColor: '#d97706', backgroundColor: '#d9770622', borderWidth: 3, tension: 0.25 },
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } },
+        plugins: { legend: { position: 'bottom' } }
+      }
+    });
+  }
+
+  document.getElementById('sap-pg-cards').innerHTML = data.pg_summary.map(p => `
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;background:var(--bg-surface-soft);border:1px solid var(--border-warm);">
+      <div>
+        <strong>${p.pg}</strong> <span style="font-size:0.78rem;color:var(--ink-muted);">(${p.locations} lokasi)</span>
+        <div style="font-size:0.78rem;color:var(--ink-secondary);margin-top:2px;">Umpan Semut: <strong>${p.umpan_pct}%</strong> · Spray Batang: <strong>${p.spray_pct}%</strong></div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <span class="badge badge-minor">${p.rajin} Rutin (≥75%)</span>
+        <span class="badge ${p.kurang > 0 ? 'badge-critical' : 'badge-flat'}">${p.kurang} Perlu Perhatian (&lt;50%)</span>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('sap-tbody').innerHTML = data.rows.map(r => {
+    const ms = [r.m1,r.m2,r.m3,r.m4,r.m5,r.m6,r.m7,r.m8,r.m9,r.m10,r.m11,r.m12]
+      .map((v, idx) => {
+        if (v) return `<td style="text-align:center;font-weight:700;color:#059669;" title="Terlaksana & terverifikasi">✔</td>`;
+        if (idx === 11) return `<td style="text-align:center;font-weight:700;color:#64748b;" title="Belum jatuh tempo / data belum tersedia">…</td>`;
+        return `<td style="text-align:center;font-weight:700;color:#94a3b8;" title="Tidak dijadwalkan (tidak ada aktivitas tanam pisang)">—</td>`;
+      }).join('');
+    const badgeCls = r.pct >= 75 ? 'badge-minor' : r.pct >= 50 ? 'badge-mayor' : 'badge-critical';
+    const badgeLbl = r.pct >= 75 ? 'Rutin (≥75%)' : r.pct >= 50 ? 'Sedang (50–74%)' : 'Perlu Perhatian (<50%)';
+    return `<tr>
+      <td><strong>${r.pg}</strong></td>
+      <td><strong>${r.lokasi}</strong></td>
+      <td><span class="badge badge-flat">${r.status_tanaman || 'PSY2'}</span></td>
+      <td>${r.umur_bulan || '-'} bln</td>
+      <td>${r.hasil_efektif || '-'} / ${r.luas_netto || '-'}</td>
+      <td><strong>${r.cakupan_pct || 0}%</strong></td>
+      <td>${r.aktivitas}</td>
+      ${ms}
+      <td><strong>${r.jumlah}</strong></td>
+      <td><strong>${r.pct}%</strong></td>
+      <td><span class="badge ${badgeCls}">${badgeLbl}</span></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="22" style="text-align:center;padding:20px;">Tidak ada data SAP sesuai filter.</td></tr>';
+
+  const compCtx = document.getElementById('chart-sap-compliance');
+  if (compCtx) {
+    if (sapComplianceChart) sapComplianceChart.destroy();
+    const rutinN = data.rows.filter(r => r.pct >= 75).length;
+    const sedangN = data.rows.filter(r => r.pct >= 50 && r.pct < 75).length;
+    const kurangN = data.rows.filter(r => r.pct < 50).length;
+    sapComplianceChart = new Chart(compCtx, {
+      type: 'bar',
+      data: {
+        labels: ['Rutin / Full (≥75%)', 'Sedang (50–74%)', 'Belum / Perlu Perhatian (<50%)'],
+        datasets: [{
+          label: 'Jumlah Aktivitas Lokasi',
+          data: [rutinN, sedangN, kurangN],
+          backgroundColor: ['#10b981cc', '#f59e0bcc', '#ef4444cc'],
+          borderRadius: 8,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true } }
+      }
+    });
+  }
+}
+
+function exportSapCsv() {
+  const rows = Array.from(document.querySelectorAll('#sap-tbody tr'));
+  if (!rows.length) return;
+  const headers = ['PG','Lokasi','Aktivitas','B1','B2','B3','B4','B5','B6','B7','B8','B9','B10','B11','B12','Jumlah','Persentase','Status'];
+  const csv = [headers.join(',')].concat(rows.map(tr =>
+    Array.from(tr.querySelectorAll('td')).map(td => '"' + (td.innerText || '').replace(/"/g, '""') + '"').join(',')
+  )).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ews_mitigasi_opt.csv';
+  a.click();
+}
+document.addEventListener('DOMContentLoaded', loadSapSummary);
+</script>
+{% endblock %}

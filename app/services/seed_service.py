@@ -12,6 +12,7 @@ from app.http.middleware.audit_trail import utc_now_iso
 from app.http.requests.observation_request import classify_ews
 from app.models.user import hash_password
 from app.services.geo_service import deterministic_block_coords
+from app.services.sap_seed_service import seed_sap_and_news
 
 
 MONTH_ALIASES = {
@@ -50,6 +51,20 @@ def seed_if_empty() -> None:
                 (username, email, full_name, role, pg_scope, hash_password(pwd), now),
             )
         db.commit()
+
+    # Ensure standard 'user' (Pengguna Biasa) account exists for 2-role production mode
+    existing_user = db.execute("SELECT id FROM users WHERE username = 'user'").fetchone()
+    if not existing_user:
+        db.execute(
+            """
+            INSERT INTO users (username, email, full_name, role, pg_scope, password_hash, is_active, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+            """,
+            ("user", "user@ggp-ikt.local", "Pengguna EWS IKT", "user", "ALL", hash_password("User@GGP2026!"), now),
+        )
+        db.commit()
+
+    seed_sap_and_news()
 
     obs_count = db.execute("SELECT COUNT(*) FROM observations").fetchone()[0]
     if obs_count == 0 and Config.WORKBOOK_SEED_PATH.exists():
@@ -177,3 +192,5 @@ def seed_if_empty() -> None:
             (now,),
         )
         db.commit()
+
+    seed_sap_and_news()

@@ -1,11 +1,21 @@
 """Application security and environment configuration."""
+import logging
 import os
 import secrets
+import tempfile
 from pathlib import Path
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env")
 STORAGE_DIR = BASE_DIR / "storage"
-LOGS_DIR = STORAGE_DIR / "logs"
+IS_VERCEL = os.environ.get("VERCEL") == "1"
+RUNTIME_DIR = (
+    Path(os.environ.get("EWS_RUNTIME_DIR", str(Path(tempfile.gettempdir()) / "ews-mealybug-ikt")))
+    if IS_VERCEL
+    else STORAGE_DIR
+)
+LOGS_DIR = RUNTIME_DIR / "logs"
 SEED_DIR = STORAGE_DIR / "seed"
 
 
@@ -13,6 +23,13 @@ def _load_or_create_secret_key() -> str:
     env_key = os.environ.get("EWS_SECRET_KEY", "").strip()
     if env_key and env_key != "ganti-dengan-random-64-hex-di-produksi":
         return env_key
+    if IS_VERCEL:
+        logging.getLogger(__name__).warning(
+            "EWS_SECRET_KEY is not configured; using a temporary key. "
+            "Set EWS_SECRET_KEY in Vercel to keep sessions stable."
+        )
+        return secrets.token_hex(32)
+
     STORAGE_DIR.mkdir(parents=True, exist_ok=True)
     key_file = STORAGE_DIR / ".secret_key"
     if key_file.exists():
@@ -24,8 +41,18 @@ def _load_or_create_secret_key() -> str:
 
 class Config:
     SECRET_KEY = _load_or_create_secret_key()
-    DATABASE_PATH = Path(os.environ.get("DATABASE_PATH", str(STORAGE_DIR / "ews_mealybug.db")))
+    DATABASE_PATH = Path(os.environ.get("DATABASE_PATH", str(RUNTIME_DIR / "ews_mealybug.db")))
     WORKBOOK_SEED_PATH = SEED_DIR / "qc_workbook.json"
+
+    SUPABASE_URL = os.environ.get(
+        "SUPABASE_URL",
+        os.environ.get("NEXT_PUBLIC_SUPABASE_URL", ""),
+    ).strip().rstrip("/")
+    SUPABASE_ANON_KEY = os.environ.get(
+        "SUPABASE_ANON_KEY",
+        os.environ.get("NEXT_PUBLIC_SUPABASE_ANON_KEY", ""),
+    ).strip()
+    SUPABASE_SERVICE_ROLE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "").strip()
 
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"

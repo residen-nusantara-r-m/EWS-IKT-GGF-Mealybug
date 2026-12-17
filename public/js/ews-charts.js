@@ -92,7 +92,7 @@ function renderDeltaChart(trend) {
       labels: trend.labels,
       datasets: [
         {
-          label: "Perubahan % MB vs Bulan Sebelumnya (pp)",
+          label: "Perubahan % Mealybug vs Bulan Sebelumnya (pp)",
           data: deltas,
           backgroundColor: bgColors,
           borderColor: borderColors,
@@ -130,6 +130,57 @@ function renderDeltaChart(trend) {
   });
 }
 
+function renderTop10ChartFromCache() {
+  const sortEl = document.getElementById("top10-sort");
+  const mode = sortEl ? sortEl.value : "desc";
+  const source = (window.__lastMapMarkers || []).slice();
+  if (!source.length) return;
+  source.sort((a, b) => mode === "asc" ? (a.peak_pct - b.peak_pct) : (b.peak_pct - a.peak_pct));
+  const picked = source.slice(0, 10).map((m) => ({
+    label: `${m.pg} · ${m.block}`,
+    peak_pct: m.peak_pct,
+    status: m.status,
+  }));
+  renderTop10Chart(picked);
+}
+
+function renderLocationMatrix() {
+  const grid = document.getElementById("location-matrix-grid");
+  if (!grid) return;
+  const search = (document.getElementById("matrix-search")?.value || "").trim().toLowerCase();
+  const sortMode = document.getElementById("matrix-sort")?.value || "rate_desc";
+  let items = (window.__lastMapMarkers || []).slice();
+  if (search) {
+    items = items.filter((m) =>
+      `${m.pg} ${m.block} ${m.region || ""}`.toLowerCase().includes(search)
+    );
+  }
+  if (sortMode === "rate_asc") {
+    items.sort((a, b) => a.peak_pct - b.peak_pct);
+  } else if (sortMode === "pg_asc") {
+    items.sort((a, b) => `${a.pg}-${a.block}`.localeCompare(`${b.pg}-${b.block}`));
+  } else {
+    items.sort((a, b) => b.peak_pct - a.peak_pct);
+  }
+  if (!items.length) {
+    grid.innerHTML = '<div style="grid-column:1/-1;color:var(--ink-muted);font-size:0.85rem;padding:12px;">Tidak ada lokasi yang cocok dengan filter aktif.</div>';
+    return;
+  }
+  grid.innerHTML = items.slice(0, 80).map((m) => {
+    const obsCnt = m.obs_count || m.count || m.observations || 0;
+    const badgeCls = obsCnt === 0 ? "badge-flat" : m.status === "Critical" ? "badge-critical" : m.status === "Mayor" ? "badge-mayor" : "badge-minor";
+    const statusLbl = obsCnt === 0 ? "Belum Ada Data" : m.status;
+    return `<div class="card" style="padding:10px 12px;cursor:pointer;margin:0;border-left:4px solid ${STATUS_COLORS[m.status] || "#059669"};" onclick="focusLocationOnMap('${m.pg}', '${m.block}')">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <strong style="font-size:0.86rem;">${m.pg} · ${m.block}</strong>
+        <span class="badge ${badgeCls}" style="font-size:0.68rem;">${statusLbl}</span>
+      </div>
+      <div style="font-size:0.76rem;color:var(--ink-muted);margin-top:4px;">Wilayah ${m.region || "-"} · ${obsCnt} pengamatan</div>
+      <div style="font-size:0.95rem;font-weight:800;margin-top:4px;color:var(--ink-primary);">${fmtPct(m.peak_pct)} <span style="font-size:0.72rem;font-weight:600;color:var(--ink-muted);">Mealybug</span></div>
+    </div>`;
+  }).join("");
+}
+
 function renderTop10Chart(top10) {
   const ctx = document.getElementById("chart-top10");
   if (!ctx) return;
@@ -152,7 +203,7 @@ function renderTop10Chart(top10) {
       labels: top10.map((r) => r.label),
       datasets: [
         {
-          label: "% MB Puncak",
+          label: "% Mealybug Puncak",
           data: top10.map((r) => r.peak_pct),
           backgroundColor: top10.map((r) => STATUS_COLORS[r.status] || "#059669"),
           borderRadius: 6,
@@ -168,7 +219,7 @@ function renderTop10Chart(top10) {
         annotation: { annotations },
         tooltip: {
           callbacks: {
-            label: (c) => `Puncak % MB: ${fmtPct(c.parsed.x)}`,
+            label: (c) => `Puncak % Mealybug: ${fmtPct(c.parsed.x)}`,
           },
         },
       },

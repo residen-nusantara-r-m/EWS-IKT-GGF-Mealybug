@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS users (
     username TEXT NOT NULL UNIQUE,
     email TEXT NOT NULL UNIQUE,
     full_name TEXT NOT NULL,
-    role TEXT NOT NULL CHECK(role IN ('admin', 'pengamat', 'supervisor')),
+    role TEXT NOT NULL CHECK(role IN ('admin', 'user', 'pengamat', 'supervisor')),
     pg_scope TEXT NOT NULL DEFAULT 'ALL',
     password_hash TEXT NOT NULL,
     is_active INTEGER NOT NULL DEFAULT 1,
@@ -123,6 +123,45 @@ CREATE INDEX IF NOT EXISTS idx_obs_age ON observations(age);
 CREATE INDEX IF NOT EXISTS idx_obs_ews ON observations(ews_status);
 CREATE INDEX IF NOT EXISTS idx_sec_created ON security_events(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_created ON audit_logs(created_at DESC);
+
+CREATE TABLE IF NOT EXISTS sap_mitigasi (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pg TEXT NOT NULL,
+    lokasi TEXT NOT NULL,
+    aktivitas TEXT NOT NULL,
+    m1 INTEGER NOT NULL DEFAULT 0,
+    m2 INTEGER NOT NULL DEFAULT 0,
+    m3 INTEGER NOT NULL DEFAULT 0,
+    m4 INTEGER NOT NULL DEFAULT 0,
+    m5 INTEGER NOT NULL DEFAULT 0,
+    m6 INTEGER NOT NULL DEFAULT 0,
+    m7 INTEGER NOT NULL DEFAULT 0,
+    m8 INTEGER NOT NULL DEFAULT 0,
+    m9 INTEGER NOT NULL DEFAULT 0,
+    m10 INTEGER NOT NULL DEFAULT 0,
+    m11 INTEGER NOT NULL DEFAULT 0,
+    m12 INTEGER NOT NULL DEFAULT 0,
+    jumlah INTEGER NOT NULL DEFAULT 0,
+    pct REAL NOT NULL DEFAULT 0.0,
+    UNIQUE(pg, lokasi, aktivitas)
+);
+
+CREATE TABLE IF NOT EXISTS field_news (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    category TEXT NOT NULL DEFAULT 'Temuan PH',
+    pg TEXT NOT NULL DEFAULT 'ALL',
+    location_code TEXT NOT NULL DEFAULT '',
+    severity TEXT NOT NULL DEFAULT 'Info' CHECK(severity IN ('Info', 'Perhatian', 'Kritis')),
+    summary TEXT NOT NULL,
+    content TEXT NOT NULL,
+    image_path TEXT NOT NULL DEFAULT '',
+    author_id INTEGER NULL,
+    author_name TEXT NOT NULL DEFAULT 'Admin',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE SET NULL
+);
 """
 
 

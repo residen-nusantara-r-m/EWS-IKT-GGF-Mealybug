@@ -37,7 +37,8 @@ async function loadFilterOptions() {
   const data = await res.json();
   if (!data.ok) return;
 
-  fillSelectOptions("filter-region", data.regions, "Semua Wilayah");
+  const sortedRegions = (data.regions || []).slice().sort((a, b) => a.localeCompare(b, "id", { numeric: true, sensitivity: "base" }));
+  fillSelectOptions("filter-region", sortedRegions, "Semua Wilayah");
   fillSelectOptions("filter-month", data.months, "Semua Bulan");
   fillSelectOptions("filter-week", data.weeks, "Semua Week");
   fillSelectOptions("filter-year", data.years, "Semua Tahun");
@@ -108,7 +109,10 @@ async function refreshDashboard() {
     alertHotspots.textContent = `Rata-rata % MB saat ini ${fmtPct(k.avg_rate_pct)}. Tetap pantau tren di grafik & peta.`;
   }
 
+  window.__lastMapMarkers = data.map_markers || [];
+  renderLocationMatrix();
   renderAllCharts(data);
+  renderTop10ChartFromCache();
   updateLiveMapData(data.map_markers, data.pg_zones);
   await loadTracePage(0);
   await loadLogPage(0);

@@ -91,6 +91,17 @@ python app.py
 ```
 Buka browser ke `http://127.0.0.1:5050`.
 
+## Deploy ke Vercel
+
+Vercel mendeteksi aplikasi Flask dari `app.py`. Tambahkan environment variables ini di **Project → Settings → Environment Variables**:
+
+- `EWS_SECRET_KEY`: kunci acak tetap, misalnya hasil `python -c "import secrets; print(secrets.token_hex(32))"`.
+- `SESSION_COOKIE_SECURE`: `1`.
+
+Tanpa `EWS_SECRET_KEY`, aplikasi memakai kunci sementara dan sesi login dapat terputus saat instance berubah.
+
+**Penting:** SQLite lokal pada Vercel hanya disimpan sementara di `/tmp`. Data, akun yang dibuat, dan perubahan aplikasi dapat hilang atau berbeda antar-instance. Ini hanya cukup untuk demo; untuk penggunaan nyata, hubungkan aplikasi ke database eksternal yang persisten.
+
 ## Deploy ke Hosting / Server Produksi
 
 1. **PaaS (Render / Railway / VPS Linux):**

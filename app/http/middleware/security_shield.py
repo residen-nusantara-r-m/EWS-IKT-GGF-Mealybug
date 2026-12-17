@@ -102,6 +102,23 @@ def scan_uploaded_csv(filename: str, raw_bytes: bytes) -> Tuple[bool, str]:
     return True, "OK"
 
 
+def scan_uploaded_image(filename: str, raw_bytes: bytes) -> Tuple[bool, str]:
+    """Validate uploaded image for Temuan PH news (JPG/PNG/WEBP magic bytes only)."""
+    if not filename:
+        return False, "Nama file tidak valid."
+    ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    if ext not in ("jpg", "jpeg", "png", "webp"):
+        return False, "Hanya gambar JPG, JPEG, PNG, atau WEBP yang diizinkan."
+    if len(raw_bytes) == 0 or len(raw_bytes) > 3 * 1024 * 1024:
+        return False, "Ukuran gambar harus antara 1 byte dan 3 MB."
+    is_jpg = raw_bytes.startswith(b"\xff\xd8\xff")
+    is_png = raw_bytes.startswith(b"\x89PNG\r\n\x1a\n")
+    is_webp = raw_bytes.startswith(b"RIFF") and raw_bytes[8:12] == b"WEBP"
+    if not (is_jpg or is_png or is_webp):
+        return False, "Header file gambar tidak valid atau terindikasi file berbahaya."
+    return True, ext
+
+
 def _check_rate_limit() -> bool:
     if request.path.startswith("/static/") or request.path.startswith("/public/"):
         return True

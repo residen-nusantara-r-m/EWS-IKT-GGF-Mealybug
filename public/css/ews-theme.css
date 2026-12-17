@@ -579,3 +579,125 @@ dialog.ews-dialog::backdrop {
   .kpi-grid, .filter-grid { grid-template-columns: 1fr; }
   .ews-content { padding: 16px; }
 }
+
+/* =========================================================================
+   DARK MODE THEME VARIABLES
+   ========================================================================= */
+[data-theme="dark"] {
+  --bg-canvas: #0d1914;
+  --bg-surface: rgba(18, 34, 27, 0.92);
+  --bg-surface-soft: #172b22;
+  --bg-header: linear-gradient(120deg, rgba(16, 32, 25, 0.94) 0%, rgba(20, 42, 32, 0.94) 100%);
+  --ink-primary: #eef6f0;
+  --ink-secondary: #b7cec0;
+  --ink-muted: #8aa395;
+  --border-warm: #274436;
+  --border-strong: #345746;
+}
+[data-theme="dark"] .ews-sidebar { background: rgba(15, 29, 23, 0.96); }
+[data-theme="dark"] .field-input,
+[data-theme="dark"] select.field-input,
+[data-theme="dark"] input.field-input,
+[data-theme="dark"] textarea.field-input { background: #13251d; color: #eef6f0; border-color: #345746; }
+[data-theme="dark"] .btn-soft { background: #172b22; color: #eef6f0; border-color: #345746; }
+[data-theme="dark"] .user-pill { background: #172b22; border-color: #345746; }
+[data-theme="dark"] .table-wrap,
+[data-theme="dark"] table.ews-table td { background: #12221b; border-color: #233d30; color: #eef6f0; }
+[data-theme="dark"] table.ews-table th { background: #182e24; color: #eef6f0; border-color: #274436; }
+[data-theme="dark"] table.ews-table tbody tr:hover { background: #1a3328; }
+[data-theme="dark"] .filter-panel { background: rgba(18, 34, 27, 0.92); }
+[data-theme="dark"] .tab-bar { background: #172b22; }
+[data-theme="dark"] .tab-btn.active { background: #059669; color: #ffffff; }
+[data-theme="dark"] .hotspot-item,
+[data-theme="dark"] .trace-card { background: #152820; border-color: #274436; }
+[data-theme="dark"] dialog.ews-dialog { background: #12221b; color: #eef6f0; border-color: #345746; }
+
+/* =========================================================================
+   CINEMATIC MORNING BANANA PLANTATION & DRONE BACKDROP
+   ========================================================================= */
+.cinema-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.cinema-scene {
+  position: absolute;
+  inset: -4%;
+  background-image: url('/public/img/plantation-1.jpg');
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.cinema-scene-1 {
+  animation: cinemaSceneOne 28s ease-in-out infinite;
+}
+.cinema-scene-2 {
+  filter: saturate(1.12) brightness(1.06) sepia(0.08);
+  background-position: 65% 40%;
+  animation: cinemaSceneTwo 28s ease-in-out infinite;
+}
+.cinema-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(160deg, rgba(247, 244, 235, 0.44) 0%, rgba(247, 244, 235, 0.36) 100%);
+}
+[data-theme="dark"] .cinema-scrim {
+  background: linear-gradient(160deg, rgba(13, 25, 20, 0.62) 0%, rgba(13, 25, 20, 0.54) 100%);
+}
+.cinema-paused .cinema-scene {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-scene {
+    animation: none !important;
+    transform: none !important;
+  }
+  .cinema-scene-1 { opacity: 0.48; }
+  .cinema-scene-2 { opacity: 0; }
+}
+@keyframes cinemaSceneOne {
+  0%, 45% { opacity: 0.48; transform: scale(1) translate3d(0, 0, 0); }
+  50%, 95% { opacity: 0; transform: scale(1.07) translate3d(-1.5%, -1%, 0); }
+  100% { opacity: 0.48; transform: scale(1) translate3d(0, 0, 0); }
+}
+@keyframes cinemaSceneTwo {
+  0%, 45% { opacity: 0; transform: scale(1.06) translate3d(1.5%, 0.5%, 0); }
+  50%, 95% { opacity: 0.48; transform: scale(1) translate3d(0, 0, 0); }
+  100% { opacity: 0; transform: scale(1.06) translate3d(1.5%, 0.5%, 0); }
+}
+
+.ews-shell { position: relative; z-index: 1; background: transparent; }
+
+/* =========================================================================
+   AUTOMATIC FUTURISTIC LEFT SIDEBAR (AUTO-COLLAPSE & HOVER EXPAND)
+   ========================================================================= */
+@media (min-width: 901px) {
+  .ews-sidebar {
+    width: 76px;
+    padding: 20px 10px;
+    transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s ease;
+  }
+  .ews-sidebar:hover {
+    width: 264px;
+    padding: 20px 16px;
+    box-shadow: 12px 0 36px rgba(15, 35, 25, 0.14);
+  }
+  .ews-sidebar .brand-text,
+  .ews-sidebar .nav-section-label,
+  .ews-sidebar .nav-label-text,
+  .ews-sidebar .nav-pill,
+  .ews-sidebar .shield-text {
+    display: none;
+  }
+  .ews-sidebar:hover .brand-text,
+  .ews-sidebar:hover .nav-label-text,
+  .ews-sidebar:hover .nav-pill,
+  .ews-sidebar:hover .shield-text {
+    display: initial;
+  }
+  .ews-sidebar:hover .nav-section-label { display: block; }
+}
+
